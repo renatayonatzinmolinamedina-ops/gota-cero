@@ -1,0 +1,23 @@
+# Blueprint de Render para SIMCRA (Node + MySQL externo, p. ej. Aiven)
+services:
+  - type: web
+    name: simcra
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: MYSQL_URL          # pega la Service URI de Aiven (mysql://...)
+        sync: false
+      - key: CLAVE_ADMIN        # claves del plantel para crear cuentas de personal
+        generateValue: true
+      - key: CLAVE_DIRECTIVO
+        generateValue: true
+      - key: CLAVE_MANTTO
+        generateValue: true
+      - key: CLAVE_DOCENTE
+        generateValue: true
