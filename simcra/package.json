@@ -1,0 +1,9 @@
+{
+  "name": "simcra",
+  "version": "1.1.0",
+  "description": "SIMCRA - Cuidado del Agua, CBTis 166",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "mysql2": "^3.11.0" },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIMCRA · CBTis 166</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Entrada estilo Instagram (blanco con rojo) -->
+  <div class="ig" id="ig" style="display:none">
+    <div class="ig-izq">
+      <img class="dg" src="img/dgeti.png" alt="DGETI">
+      <h2>Cuida el agua de tu escuela, <em>CBTis 166</em>.</h2>
+      <div class="ig-arte">
+        <div class="foto f1" style="background:#fff;display:grid;place-items:center"><img src="img/dgeti.png" alt="" style="width:80%"></div>
+        <img class="foto f2" src="img/cbtis166.jpg" alt="CBTis 166" style="object-position:28% 50%">
+        <div class="foto f3" style="background:linear-gradient(160deg,#fb7185,#9f1239);display:grid;place-items:center;color:#fff;font-weight:900;font-size:1.6rem;text-align:center;padding:12px">CBTis<br>166<br>💧</div>
+      </div>
+    </div>
+    <div class="ig-der" id="igForm"></div>
+  </div>
+
+  <header id="head" style="display:none">
+    <div class="marca">
+      <div>
+        <h1>SIMCRA · Cuidado del Agua</h1>
+        <p>Monitoreo y reducción del consumo escolar · CBTis 166</p>
+      </div>
+    </div>
+    <div class="der"><div id="badge" class="pill"></div><img class="logo-esq" src="img/logo-cbtis.png" alt="CBTis cuida el agua"></div>
+  </header>
+  <div class="layout">
+    <nav id="menu"></nav>
+    <main id="view"></main>
+  </div>
+  <div id="editorBox"></div>
+
+  <script>
+    const $ = s => document.querySelector(s);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const money = n => '$' + Math.round(n).toLocaleString('es-MX');
+    const pad = n => String(n).padStart(2, '0');
+    const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());   // fecha local
+    const hoy = () => iso(new Date());
+    const ALUMNOS = 1200;
+    const GRADOS = [1, 2, 3, 4, 5, 6], GRUPOS = ['A', 'B'], TIPOS = ['Llave', 'Sanitario', 'Tubería', 'Cisterna/Tinaco', 'Jardín', 'Bebedero', 'Otro'];
+
+    // ---- Conexión ----
+    const API_BASE = (location.protocol === 'file:' || ['5500', '5501', '5173', '5174', '8000'].includes(location.port)) ? 'http://localhost:3000' : '';
+    let token = null; try { token = localStorage.getItem('simcra_token'); } catch (e) {}
+    const api = async (m, u, b) => {
+      let r;
+      try {
+        r = await fetch(API_BASE + '/api/' + u, { method: m, headers: { 'Content-Type': 'application/json', 'X-Token': token || '' }, body: b ? JSON.stringify(b) : undefined });
+      } catch (e) { throw new Error('No se pudo conectar con el servidor. Enciéndelo con "node server.js" y abre ' + (API_BASE || location.origin) + '.'); }
+      let j = null; try { j = await r.json(); } catch (e) {}
+      if (!r.ok) { const er = new Error((j && j.error) || 'Error del servidor (' + r.status + ').'); er.status = r.status; throw er; }
+      return j;
+    };
+    async function run(f) { try { await f(); } catch (e) { alert(e.message); if (e.status === 401 && user) salir(true); } }
+
+    let db = { cisternas: [], consumos: [], consumosGrupo: [], fugas: [], publicaciones: [], mantenimientos: [], usuarios: [] };
+    let user = null, tab = 'inicio', charts = [], img = null, alumnos = [];
+    const FOTOS = {};
+    let sem = lunes(new Date()), gSel = { grado: 1, grupo: 'A' }, modoLogin = 'login';
+    const cargar = async () => { db = Object.assign({ cisternas: [], consumos: [], consumosGrupo: [], mantenimientos: [], lecturas: [], metas: [], bitacora: [], base: null }, await api('GET', 'db')); };
+
+    // ---- Roles y pestañas (el servidor también lo comprueba) ----
+    const TODOS = ['Alumno', 'Docente', 'Directivo', 'Administrador', 'Mantenimiento'];
+    const VEN = ['Administrador', 'Directivo', 'Mantenimiento', 'Docente'], OPER = ['Administrador', 'Mantenimiento'], DIR = ['Administrador', 'Directivo'];
+    const TABS = [
+      ['inicio', 'Inicio', VEN], ['registrar', 'Registrar', OPER], ['fugas', 'Fugas', TODOS], ['publicaciones', 'Publicar', TODOS],
+      ['graficas', 'Gráficas', VEN], ['reportes', 'Reportes', DIR], ['mantenimiento', 'Mantto.', ['Administrador', 'Directivo', 'Mantenimiento']],
+      ['ahorro', 'Ahorro', TODOS], ['alumnos', 'Alumnos', DIR], ['bitacora', 'Bitácora', ['Administrador']], ['perfil', 'Perfil', TODOS]
+    ];
+    const puede = r => !r || (user && r.includes(user.rol));
+    const STAFF = ['Administrador', 'Directivo', 'Mantenimiento'];
+    const ICON = {
+      inicio: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', registrar: 'M12 2C12 2 5 10 5 15a7 7 0 0 0 14 0C19 10 12 2 12 2z',
+      fugas: 'M12 3l10 18H2z', publicaciones: 'M3 5h18v11H8l-5 4zM7 9h10v2H7z',
+      graficas: 'M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z', mantenimiento: 'M22 19l-9-9a5 5 0 0 0-6-6l3 3-2 2-3-3a5 5 0 0 0 6 6l9 9a2 2 0 0 0 3-3z',
+      alumnos: 'M12 3L1 9l11 6 9-4.9V17h2V9zM5 13.2v4L12 21l7-3.8v-4L12 17z',
+      perfil: 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM3 22c0-5 4-8 9-8s9 3 9 8z', salir: 'M9 3H4v18h5v-2H6V5h3zM16 7l5 5-5 5v-4H9v-2h7z', reportes: 'M5 3h14v18H5zM8 8h8v2H8zM8 12h8v2H8zM8 16h5v2H8z', ahorro: 'M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z', bitacora: 'M6 2h12v20H6zM9 6h6v2H9zM9 10h6v2H9zM9 14h4v2H9z'
+    };
+    const circ = (k, txt, cls, fn) => `<button class="${cls}" onclick="${fn}"><span class="circ"><svg viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg></span>${txt}</button>`;
+    const avatar = u => u.foto ? `<img class="avatar" src="${esc(u.foto)}" alt="">` : `<span class="avatar">${esc((u.nombre || '?')[0])}</span>`;
+
+    function nav() {
+      const ig = $('#ig');
+      if (!user) { ig.style.display = 'grid'; $('#head').style.display = 'none'; $('#menu').innerHTML = ''; $('#view').innerHTML = ''; document.body.style.overflow = 'hidden'; return; }
+      ig.style.display = 'none'; $('#head').style.display = 'flex'; document.body.style.overflow = '';
+      $('#badge').innerHTML = `${avatar(user)}${esc(user.nombre)} · ${user.rol}${user.grado ? ' · ' + user.grado + '°' + user.grupo : ''}<button class="salir" onclick="salir()">Salir</button>`;
+      $('#menu').innerHTML = `<a class="logo"><img src="img/dgeti.png" alt="DGETI"></a><div class="items">` +
+        TABS.filter(([, , r]) => puede(r)).map(([id, txt]) => circ(id, txt, tab === id ? 'active' : '', `run(()=>ir('${id}'))`)).join('') +
+        `</div>` + circ('salir', 'Salir', 'exit', 'salir()');
+    }
+    async function salir(silencio) {
+      if (!silencio) { try { await api('POST', 'logout', {}); } catch (e) {} }
+      user = null; token = null; tab = 'inicio'; modoLogin = 'login';
+      try { localStorage.removeItem('simcra_token'); } catch (e) {}
+      charts.forEach(c => c.destroy()); charts = [];
+      nav(); loginForm();
+    }
+    async function ir(t) {
+      const same = t === tab, y = scrollY; tab = t;
+      await cargar();
+      if (tab === 'alumnos') alumnos = await api('GET', 'alumnos');
+      nav(); render();
+      if (same) scrollTo(0, y); else scrollTo(0, 0);
+    }
+
+    // ---- Imágenes ----
+    function elegir(inp, max, cb) {
+      const f = inp.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const im = new Image();
+        im.onload = () => {
+          const s = Math.min(im.width, im.height), k = Math.min(1, max / s), c = document.createElement('canvas');
+          c.width = c.height = Math.round(s * k);
+          c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, c.width, c.height);
+          cb(c.toDataURL('image/jpeg', 0.75));
+        };
+        im.src = r.result;
+      };
+      r.readAsDataURL(f);
+    }
+    const pic = (id, src) => `<label class="pcirc" id="${id}" style="${src ? `background-image:url('${esc(src)}')` : ''}"><input type="file" accept="image/*" hidden onchange="fotoPerfil(this,'${id}')"><span>${src ? '' : '+'}</span></label>`;
+    const fotoPerfil = (inp, id) => elegir(inp, 300, d => { FOTOS[id] = d; const c = $('#' + id); c.style.backgroundImage = `url('${d}')`; c.querySelector('span').textContent = ''; });
+    const fotoForm = inp => elegir(inp, 700, d => { img = d; $('#pv').src = d; $('#pvw').style.display = 'block'; });
+    const imgInput = `<label>Foto <span class="opc">(opcional)</span></label>
+      <input type="file" accept="image/*" onchange="fotoForm(this)">
+      <div id="pvw" class="polaroid p1" style="display:none"><img id="pv" alt=""></div>`;
+
+    // ---- Entrada (login / registro) ----
+    function loginForm() {
+      const reg = modoLogin === 'registro';
+      $('#igForm').innerHTML = reg ? `
+        <h3>Crear cuenta nueva</h3>
+        <div class="centro">${pic('pcReg', null)}<small class="opc">Toca el círculo para poner tu foto (opcional)</small></div>
+        <div class="campo"><input id="rNom" placeholder=" " autocomplete="off"><span>Nombre completo</span></div>
+        <div class="campo"><select id="rRol" onchange="rolCambia()"><option>Alumno</option><option>Docente</option><option>Mantenimiento</option><option>Administrador</option><option>Directivo</option></select><span>Soy…</span></div>
+        <div id="rAlu" class="dos">
+          <div class="campo"><select id="rGra">${GRADOS.map(g => `<option>${g}</option>`).join('')}</select><span>Grado</span></div>
+          <div class="campo"><select id="rGru">${GRUPOS.map(g => `<option>${g}</option>`).join('')}</select><span>Grupo</span></div>
+        </div>
+        <div id="rCla" class="campo" style="display:none"><input id="rClave" type="password" placeholder=" "><span>Clave del plantel</span></div>
+        <div class="campo"><input id="rMail" type="email" placeholder=" "><span>Correo electrónico (opcional)</span></div>
+        <div class="campo"><input id="rPass" type="password" placeholder=" " onkeydown="if(event.key==='Enter')run(registrar2)"><span>Contraseña</span></div>
+        <button class="btn-ig" onclick="run(registrar2)">Registrarme</button>
+        <div class="sep">¿Ya tienes cuenta?</div>
+        <button class="btn-out" onclick="modoLogin='login';loginForm()">Iniciar sesión</button>` : `
+        <h3>Iniciar sesión en SIMCRA</h3>
+        <div class="campo"><input id="lNom" placeholder=" " autocomplete="username" onkeydown="if(event.key==='Enter')run(entrar)"><span>Nombre de usuario</span></div>
+        <div class="roles" id="lRolBox"><p>Entrar como:</p>
+          <button type="button" class="rolbtn on" data-r="Alumno" onclick="pickRol(this)"><b>Alumno</b><small>Fugas, publicar y perfil</small></button>
+          <button type="button" class="rolbtn" data-r="Administrador" onclick="pickRol(this)"><b>Administrador</b><small>Todo el sistema</small></button>
+          <button type="button" class="rolbtn" data-r="Directivo" onclick="pickRol(this)"><b>Directivo</b><small>Gráficas y seguimiento</small></button><button type="button" class="rolbtn" data-r="Mantenimiento" onclick="pickRol(this)"><b>Mantenimiento</b><small>Niveles, consumo y fugas</small></button><button type="button" class="rolbtn" data-r="Docente" onclick="pickRol(this)"><b>Docente</b><small>Consulta y reportes</small></button></div>
+        <div class="campo"><input id="lPass" type="password" placeholder=" " autocomplete="current-password" onkeydown="if(event.key==='Enter')run(entrar)"><span>Contraseña</span></div>
+        <button class="btn-ig" onclick="run(entrar)">Iniciar sesión</button>
+        <div class="sep">────────  o  ────────</div>
+        <button class="btn-out" onclick="modoLogin='registro';loginForm()">Crear cuenta nueva</button>
+        <div class="pie"><img src="img/dgeti.png" alt=""> DGETI · CBTis 166</div>`;
+      delete FOTOS.pcReg;
+    }
+    function pickRol(b) { document.querySelectorAll('#lRolBox .rolbtn').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
+    function rolCambia() {
+      const a = $('#rRol').value === 'Alumno';
+      $('#rAlu').style.display = a ? 'grid' : 'none'; $('#rCla').style.display = a ? 'none' : 'block';
+    }
+    async function iniciar(u) {
+      user = u; token = u.token;
+      try { localStorage.setItem('simcra_token', token); } catch (e) {}
+      tab = TABS.find(t => puede(t[2]))[0];
+      await ir(tab);
+    }
+    async function entrar() { await iniciar(await api('POST', 'login', { nombre: $('#lNom').value, rol: $('#lRolBox .on').dataset.r, pass: $('#lPass').value })); }
+    async function registrar2() {
+      const mail = $('#rMail').value.trim();
+      if (mail && !/^\S+@\S+\.\S+$/.test(mail)) return alert('Revisa tu correo electrónico.');
+      await iniciar(await api('POST', 'registro', { nombre: $('#rNom').value, rol: $('#rRol').value, grado: $('#rGra').value, grupo: $('#rGru').value, clave: $('#rClave').value, correo: mail, pass: $('#rPass').value, foto: FOTOS.pcReg }));
+    }
+
+    function render() {
+      charts.forEach(c => c.destroy()); charts = []; img = null;
+      const t = TABS.find(x => x[0] === tab);
+      if (!t || !puede(t[2])) tab = TABS.find(x => puede(x[2]))[0];
+      ({ inicio, registrar, fugas, publicaciones, graficas, mantenimiento, reportes, ahorro, bitacora: bitacoraVista, alumnos: alumnosVista, perfil })[tab]();
+    }
+
+    // ---- Inicio ----
+    function inicio() {
+      const cap = db.cisternas.reduce((s, c) => s + c.cap, 0), niv = db.cisternas.reduce((s, c) => s + c.actual, 0);
+      const pct = cap ? Math.round((niv / cap) * 100) : 0;
+      const pd = porDia(), fd = Object.keys(pd).sort(); const ult = fd.length ? pd[fd.at(-1)] : 0;
+      const prom = fd.length ? Math.round(fd.reduce((s, x) => s + pd[x], 0) / fd.length) : 0;
+      const pend = db.fugas.filter(f => f.estado !== 'Atendida').length;
+      const bajas = db.cisternas.filter(c => c.actual / c.cap < 0.3);
+      const an = anomalo();
+      $('#view').innerHTML = `
+        <div class="grid">
+          <div class="kpi" style="--c:#fb7185"><small>AGUA TOTAL</small><b>${pct}%</b><small>${niv.toLocaleString()} / ${cap.toLocaleString()} L</small></div>
+          <div class="kpi" style="--c:#e11d48"><small>ÚLTIMO CONSUMO</small><b>${ult.toLocaleString()} L</b><small>Promedio: ${prom.toLocaleString()} L/día</small></div>
+          <div class="kpi" style="--c:#9f1239"><small>POR ALUMNO</small><b>${(prom / ALUMNOS).toFixed(1)} L</b><small>Entre 1,200 alumnos</small></div>${metaKpi()}
+          <div class="kpi" style="--c:${pend ? '#f59e0b' : '#10b981'}"><small>FUGAS PENDIENTES</small><b>${pend}</b><small>${pend ? 'Por atender' : 'Sin pendientes'}</small></div>
+        </div>
+        <div class="card">
+          <h2>Cisternas</h2>
+          <p class="sub">Capacidad total de ${cap.toLocaleString()} litros en ${db.cisternas.length} cisternas.</p>
+          <div class="grid">
+            ${db.cisternas.map(c => { const p = Math.round((c.actual / c.cap) * 100);
+              return `<div class="tank-box"><div class="tank"><i class="${p < 30 ? 'low' : ''}" style="height:${p}%"></i><em>${p}%</em></div>
+                <b>${esc(c.nombre)}</b><br><small style="color:#7a4a52">${c.actual.toLocaleString()} / ${c.cap.toLocaleString()} L</small></div>`; }).join('')}
+          </div>
+          ${bajas.map(c => `<div class="aviso bad">Nivel bajo en ${esc(c.nombre)} (${Math.round((c.actual / c.cap) * 100)}%).</div>`).join('')}
+          ${pend ? `<div class="aviso warn">Hay ${pend} fuga(s) sin atender.</div>` : ''}
+          ${an ? `<div class="aviso bad">Consumo alto: el ${an.fecha} se usaron ${an.litros.toLocaleString()} L, ${an.pct}% más que el promedio reciente (${an.prom.toLocaleString()} L).</div>` : ''}${!bajas.length && !pend && !an ? `<div class="aviso ok">Todo está en orden.</div>` : ''}
+        </div>`;
+    }
+
+    // ---- Registrar (solo Administrador) ----
+    function registrar() {
+      $('#view').innerHTML = `
+        <div class="grid">
+          <div class="card">
+            <h3>1. Nivel de cisterna</h3>
+            <div class="paso">Elige la cisterna, pon cuántos litros tiene y guarda.</div>
+            <label>Cisterna</label>
+            <select id="cSel">${db.cisternas.map(c => `<option value="${c.id}">${esc(c.nombre)} (${c.cap.toLocaleString()} L)</option>`).join('')}</select>
+            <label>Litros actuales</label><input id="cNiv" type="number" min="0" placeholder="Ej. 35000">
+            <button class="btn" onclick="run(saveNiv)">Guardar nivel</button>
+          </div>
+          <div class="card">
+            <h3>2. Consumo del día (escuela)</h3>
+            <div class="paso">Pon la lectura inicial y la final. Se restan solas.</div>
+            <label>Fecha</label><input id="dFec" type="date" value="${hoy()}"><label>Cisterna</label><select id="dCis">${db.cisternas.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>
+            <label>Lectura inicial (L)</label><input id="dIni" type="number" min="0" oninput="calc()">
+            <label>Lectura final (L)</label><input id="dFin" type="number" min="0" oninput="calc()">
+            <label>Observaciones (opcional)</label><input id="dObs" maxlength="200"><div id="dCalc" class="calc">Consumo: 0 L</div>
+            <button class="btn" onclick="run(saveCons)">Guardar consumo</button>
+          </div>
+          <div class="card">
+            <h3>3. Consumo por grado y grupo</h3>
+            <div class="paso">Litros que usó un grupo en un día. Si ya existe ese día, se reemplaza.</div>
+            <div class="dos" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+              <div><label>Grado</label><select id="gGra">${GRADOS.map(g => `<option>${g}</option>`).join('')}</select></div>
+              <div><label>Grupo</label><select id="gGru">${GRUPOS.map(g => `<option>${g}</option>`).join('')}</select></div>
+            </div>
+            <label>Fecha</label><input id="gFec" type="date" value="${hoy()}">
+            <label>Litros usados</label><input id="gLit" type="number" min="0" placeholder="Ej. 450">
+            <button class="btn" onclick="run(saveGrupo)">Guardar consumo del grupo</button>
+          </div>
+        </div>
+        <div class="card"><h3>Historial de niveles de cisternas</h3><table><tr><th>Fecha</th><th>Cisterna</th><th>Nivel</th><th>Usuario</th></tr>${db.lecturas.slice(0, 10).map(l => `<tr><td>${l.fecha}</td><td>${esc(l.nombre)}</td><td><b>${l.nivel.toLocaleString()} L</b></td><td>${esc(l.usuario)}</td></tr>`).join('') || '<tr><td colspan="4">Sin registros.</td></tr>'}</table></div>
+        <div class="card"><h3>Últimos consumos de la escuela</h3>
+          <table><tr><th>Fecha</th><th>Cisterna</th><th>Litros</th><th>Obs.</th></tr>
+            ${db.consumos.slice(-6).reverse().map(c => `<tr><td>${c.fecha}</td><td>${esc((db.cisternas.find(x => x.id === c.cisterna) || {}).nombre || '-')}</td><td><b>${c.litros.toLocaleString()} L</b></td><td>${esc(c.obs || '')}</td></tr>`).join('') || '<tr><td colspan="4">Sin registros.</td></tr>'}
+          </table></div>`;
+    }
+    function calc() {
+      const i = Number($('#dIni').value), f = Number($('#dFin').value);
+      if ($('#dIni').value === '' || $('#dFin').value === '') return $('#dCalc').textContent = 'Consumo: 0 L';
+      $('#dCalc').textContent = 'Consumo: ' + Math.abs(f - i).toLocaleString() + ' L';
+    }
+    async function saveNiv() {
+      const c = db.cisternas.find(x => x.id == $('#cSel').value), n = Number($('#cNiv').value);
+      if ($('#cNiv').value === '' || n < 0 || n > c.cap) return alert(`Escribe un número entre 0 y ${c.cap.toLocaleString()}.`);
+      await api('PATCH', 'cisternas/' + c.id, { actual: n }); alert('Nivel guardado.'); await ir('inicio');
+    }
+    async function saveCons() {
+      const i = Number($('#dIni').value), f = Number($('#dFin').value);
+      if ($('#dIni').value === '' || $('#dFin').value === '') return alert('Escribe las dos lecturas.');
+      await api('POST', 'consumos', { fecha: $('#dFec').value || hoy(), litros: Math.abs(f - i), cisterna: $('#dCis').value, obs: $('#dObs').value.trim() }); alert('Consumo guardado.'); await ir('registrar');
+    }
+    async function saveGrupo() {
+      if ($('#gLit').value === '') return alert('Escribe los litros.');
+      await api('POST', 'consumos-grupo', { grado: $('#gGra').value, grupo: $('#gGru').value, fecha: $('#gFec').value, litros: Number($('#gLit').value) });
+      alert('Consumo del grupo guardado.'); await ir('registrar');
+    }
+
+    // ---- Fugas ----
+    function fugas() {
+      const gestiona = OPER.includes(user.rol);
+      $('#view').innerHTML = `
+        <div class="card">
+          <h3>Reportar fuga</h3>
+          <div class="paso">Indica dónde está, qué ocurre y la urgencia. Puedes agregar una foto.</div>
+          <label>Lugar</label><input id="fLug" placeholder="Ej. Sanitarios planta alta">
+          <label>Detalle</label><input id="fDet" placeholder="Ej. Llave goteando">
+          <label>Tipo</label><select id="fTip">${TIPOS.map(t => `<option>${t}</option>`).join('')}</select>
+          <label>Urgencia</label><select id="fUrg"><option>Baja</option><option>Media</option><option>Alta</option></select>
+          ${imgInput}
+          <button class="btn" onclick="run(addFuga)">Enviar reporte</button>
+        </div>
+        <div class="feed">
+          ${db.fugas.map(f => `<div class="card">
+            <div class="quien">${avatar(autor(f.autor))}<b>${esc(f.autor)}</b><small>${f.fecha} ${esc(f.hora || '')}</small></div>
+            <p class="texto"><b>${esc(f.folio)}</b> · ${esc(f.lugar)}${f.tipo ? ' · ' + esc(f.tipo) : ''}<br>${esc(f.detalle)}</p>
+            <p><span class="tag ${esc(f.urgencia)}">Urgencia ${esc(f.urgencia)}</span> ${f.fechaAtencion ? `<small>Atendida el ${f.fechaAtencion} (${diasAt(f)} día(s))</small>` : ''}</p>
+            ${f.img ? `<div class="polaroid p${f.id.charCodeAt(f.id.length - 1) % 3}"><img src="${esc(f.img)}" alt="Foto de la fuga"></div>` : ''}
+            <p>${gestiona ? `<select onchange="run(()=>estado('${f.id}',this.value))">${['Pendiente', 'En proceso', 'Atendida'].map(e => `<option ${f.estado === e ? 'selected' : ''}>${e}</option>`).join('')}</select>` : `<b>Estado:</b> ${esc(f.estado)}`}</p>
+          </div>`).join('') || '<p class="sub">Aún no hay reportes.</p>'}
+        </div>`;
+    }
+    const autor = n => db.usuarios.find(u => u.nombre === n) || { nombre: n || 'Escuela' };
+    async function addFuga() {
+      const lugar = $('#fLug').value.trim(), detalle = $('#fDet').value.trim();
+      if (!lugar || !detalle) return alert('Completa lugar y detalle.');
+      await api('POST', 'fugas', { lugar, detalle, tipo: $('#fTip').value, urgencia: $('#fUrg').value, img }); await ir('fugas');
+    }
+    async function estado(id, e) { await api('PATCH', 'fugas/' + id, { estado: e }); await ir('fugas'); }
+
+    // ---- Publicaciones (descripción + foto; el personal marca la palomita) ----
+    function publicaciones() {
+      const staff = STAFF.includes(user.rol);
+      $('#view').innerHTML = `
+        <div class="card">
+          <h3>Nueva publicación</h3>
+          <div class="paso">Cuéntanos qué notaste o qué falta por hacer. Todos podrán verlo.</div>
+          <label>Descripción</label>
+          <textarea id="aTxt" rows="4" maxlength="600" placeholder="Ej. Falta jabón en los sanitarios del edificio B"></textarea>
+          ${imgInput}
+          <button class="btn" onclick="run(addPub)">Publicar</button>
+        </div>
+        <div class="feed">
+          ${db.publicaciones.map(p => `<div class="card">
+            <div class="quien">${avatar(autor(p.autor))}<b>${esc(p.autor)}</b><small>${p.fecha}</small></div>
+            <p class="texto">${esc(p.texto)}</p>
+            ${p.img ? `<div class="polaroid p${p.id.charCodeAt(p.id.length - 1) % 3}"><img src="${esc(p.img)}" alt="Foto de la publicación"></div>` : ''}
+            <div class="fila">
+              ${p.resuelto ? `<span class="hecho-tag">✔ Resuelto${p.resueltoPor ? ' por ' + esc(p.resueltoPor) : ''}</span>` : '<span class="tag">Pendiente</span>'}
+              ${staff ? `<button class="pal ${p.resuelto ? 'on' : ''}" onclick="run(()=>resolver('${p.id}',${!p.resuelto}))">✔ ${p.resuelto ? 'Quitar palomita' : 'Marcar resuelto'}</button>` : ''}
+              ${user.rol === 'Administrador' ? `<button class="btn btn-sec" onclick="run(()=>borrar('${p.id}'))">Eliminar</button>` : ''}
+            </div>
+          </div>`).join('') || '<p class="sub">Aún no hay publicaciones.</p>'}
+        </div>`;
+    }
+    async function addPub() {
+      const texto = $('#aTxt').value.trim(); if (!texto) return alert('Escribe una descripción.');
+      await api('POST', 'publicaciones', { texto, img }); await ir('publicaciones');
+    }
+    async function resolver(id, v) { await api('POST', `publicaciones/${id}/resuelto`, { resuelto: v }); await ir('publicaciones'); }
+    async function borrar(id) { if (confirm('¿Eliminar esta publicación?')) { await api('DELETE', 'publicaciones/' + id); await ir('publicaciones'); } }
+
+    // ---- Gráficas por grado y grupo ----
+    function lunes(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+    const dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+    const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const fmt = d => d.getDate() + ' ' + MESES[d.getMonth()];
+    function moverSemana(n) { sem = new Date(sem.getFullYear(), sem.getMonth(), sem.getDate() + 7 * n); graficas(); }
+    function elegirGrupo(g, r) { gSel = { grado: g, grupo: r }; graficas(); }
+
+    function graficas() {
+      charts.forEach(c => c.destroy()); charts = [];
+      const fechas = Array.from({ length: 7 }, (_, i) => iso(new Date(sem.getFullYear(), sem.getMonth(), sem.getDate() + i)));
+      const fin = new Date(sem.getFullYear(), sem.getMonth(), sem.getDate() + 6);
+      const todos = GRADOS.flatMap(g => GRUPOS.map(r => ({ g, r, k: g + '°' + r })));
+      const total = x => db.consumosGrupo.filter(c => c.grado === x.g && c.grupo === x.r && fechas.includes(c.fecha)).reduce((s, c) => s + c.litros, 0);
+      const tot = todos.map(total);
+      const sel = todos.findIndex(x => x.g === gSel.grado && x.r === gSel.grupo);
+      const diario = fechas.map(f => { const c = db.consumosGrupo.find(c => c.grado === gSel.grado && c.grupo === gSel.grupo && c.fecha === f); return c ? c.litros : 0; });
+      $('#view').innerHTML = `
+        <div class="card">
+          <h3>Consumo de la semana por grado y grupo</h3>
+          <div class="semana">
+            <button class="btn btn-sec" onclick="moverSemana(-1)">◀ Semana anterior</button>
+            <b>${fmt(sem)} – ${fmt(fin)} ${fin.getFullYear()}</b>
+            <button class="btn btn-sec" onclick="moverSemana(1)">Semana siguiente ▶</button>
+            <button class="btn" onclick="sem=lunes(new Date());graficas()">Esta semana</button>
+          </div>
+          <p class="sub" style="margin-top:14px">Elige un grupo (o toca su barra): aparece en rojo y los demás quedan en gris. Del 1° al 6°, grupos A y B.</p>
+          <div class="chips">${todos.map(x => `<button class="chip ${x.g === gSel.grado && x.r === gSel.grupo ? 'on' : ''}" onclick="elegirGrupo(${x.g},'${x.r}')">${x.k}<small>${tot[todos.indexOf(x)].toLocaleString()} L</small></button>`).join('')}</div>
+          <canvas id="cGrp" style="margin-top:14px"></canvas>
+        </div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+          <div class="card"><h3>Grupo ${todos[sel].k}: uso por día</h3>
+            <div class="big">${tot[sel].toLocaleString()} L <span class="opc">esta semana</span></div><canvas id="cDia"></canvas></div>
+          <div class="card"><h3>Consumo diario de la escuela</h3><p class="sub">Una línea que baja indica ahorro.</p><canvas id="cCons"></canvas></div>
+        </div>
+        <div class="card"><h3>Nivel de cisternas</h3><p class="sub">Litros disponibles ahora en cada cisterna.</p><canvas id="cCis"></canvas></div>`;
+      const eje = { ticks: { color: '#7a4a52', font: { size: 14 } }, grid: { color: '#ffe4e6' } };
+      const opt = { responsive: true, plugins: { legend: { labels: { color: '#3b0a12', font: { size: 14 } } } }, scales: { x: eje, y: Object.assign({ beginAtZero: true }, eje) } };
+      charts.push(new Chart($('#cGrp'), {
+        type: 'bar',
+        data: { labels: todos.map(x => x.k), datasets: [{ label: 'Litros en la semana', data: tot, backgroundColor: todos.map((_, i) => i === sel ? '#c8102e' : '#d6c9cb'), borderRadius: 8 }] },
+        options: Object.assign({}, opt, { plugins: { legend: { display: false } }, onClick: (e, els) => { if (els.length) { const x = todos[els[0].index]; elegirGrupo(x.g, x.r); } } })
+      }));
+      charts.push(new Chart($('#cDia'), {
+        type: 'bar',
+        data: { labels: fechas.map((f, i) => dias[i] + ' ' + f.slice(8)), datasets: [{ label: 'Litros usados', data: diario, backgroundColor: '#e11d48', borderRadius: 8 }] },
+        options: Object.assign({}, opt, { plugins: { legend: { display: false } } })
+      }));
+      charts.push(new Chart($('#cCons'), {
+        type: 'line',
+        data: { labels: Object.keys(porDia()).sort().map(f => f.slice(5)), datasets: [{ label: 'Litros usados', data: Object.keys(porDia()).sort().map(f => porDia()[f]), borderColor: '#c8102e', backgroundColor: 'rgba(225,29,72,0.2)', tension: 0.3, fill: true }] },
+        options: opt
+      }));
+      charts.push(new Chart($('#cCis'), {
+        type: 'bar',
+        data: { labels: db.cisternas.map(c => c.nombre), datasets: [{ label: 'Litros actuales', data: db.cisternas.map(c => c.actual), backgroundColor: ['#fb7185', '#e11d48', '#9f1239'], borderRadius: 8 }] },
+        options: opt
+      }));
+    }
+
+    // ---- Indicadores, reportes, metas, ahorro y bitácora ----
+    const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const mesTxt = m => MESES_L[Number(m.slice(5)) - 1] + ' ' + m.slice(0, 4);
+    const prevMes = m => { const d = new Date(Number(m.slice(0, 4)), Number(m.slice(5)) - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+    const diasAt = f => Math.max(0, Math.round((new Date(f.fechaAtencion) - new Date(f.fecha)) / 864e5));
+    const fmtV = (v, d) => v == null ? '-' : d ? Number(v).toFixed(d) : Math.round(v).toLocaleString();
+    const FILAS = [['Consumo total (L)', 'tot'], ['Promedio diario (L/día)', 'prom'], ['Litros por alumno/día', 'alu', 2], ['Fugas reportadas', 'fugas'], ['Fugas atendidas', 'atendidas'], ['Fugas pendientes', 'pend'], ['Tiempo de atención (días)', 't', 1], ['Gasto en mantenimiento ($)', 'mant']];
+    let repA = hoy().slice(0, 7), repB = null;
+    function porDia() { const d = {}; db.consumos.forEach(c => d[c.fecha] = (d[c.fecha] || 0) + c.litros); return d; }
+    function anomalo() {   // consumo alto: el último día supera 30% al promedio de los 7 días anteriores
+      const pd = porDia(), f = Object.keys(pd).sort(); if (f.length < 4) return null;
+      const u = f.at(-1), prev = f.slice(-8, -1), p = prev.reduce((s, x) => s + pd[x], 0) / prev.length;
+      return p > 0 && pd[u] > p * 1.3 ? { fecha: u, litros: pd[u], prom: Math.round(p), pct: Math.round((pd[u] / p - 1) * 100) } : null;
+    }
+    function resumen(mes) {
+      const pd = porDia(), d = Object.keys(pd).filter(f => f.startsWith(mes)), tot = d.reduce((s, f) => s + pd[f], 0);
+      const fm = db.fugas.filter(f => f.fecha.startsWith(mes)), at = fm.filter(f => f.estado === 'Atendida'), t = fm.filter(f => f.fechaAtencion).map(diasAt);
+      return { mes, dias: d.length, tot: d.length ? tot : null, prom: d.length ? Math.round(tot / d.length) : null, alu: d.length ? tot / d.length / ALUMNOS : null, fugas: fm.length, atendidas: at.length, pend: fm.length - at.length, t: t.length ? t.reduce((a, b) => a + b, 0) / t.length : null, mant: db.mantenimientos.filter(m => m.fecha.startsWith(mes)).reduce((s, m) => s + Number(m.costo || 0), 0) };
+    }
+    function metaKpi() {
+      const per = hoy().slice(0, 7), m = db.metas.find(x => x.periodo === per); if (!m) return '';
+      const p = resumen(per).prom || 0, ok = p <= m.consumoObjetivo;
+      return `<div class="kpi" style="--c:${ok ? '#10b981' : '#f59e0b'}"><small>META DEL MES (-${m.porcentaje}%)</small><b>${m.consumoObjetivo.toLocaleString()} L</b><small>Llevas ${p.toLocaleString()} L/día · ${ok ? 'dentro de la meta' : 'arriba de la meta'}</small></div>`;
+    }
+    function reportes() {
+      if (!repB) repB = prevMes(repA);
+      const meses = new Set([hoy().slice(0, 7), repA, repB]); Object.keys(porDia()).forEach(f => meses.add(f.slice(0, 7))); db.fugas.forEach(f => meses.add(f.fecha.slice(0, 7)));
+      const lista = [...meses].sort().reverse(), opts = sel => lista.map(m => `<option value="${m}" ${m === sel ? 'selected' : ''}>${mesTxt(m)}</option>`).join('');
+      const A = resumen(repA), B = resumen(repB), cam = (x, y) => x == null || y == null || !y ? '-' : (x >= y ? '▲ ' : '▼ ') + Math.abs(Math.round((x - y) / y * 100)) + '%';
+      const con = lista.filter(m => resumen(m).dias || db.fugas.some(f => f.fecha.startsWith(m))).sort(), antes = con[0] && resumen(con[0]), desp = resumen(hoy().slice(0, 7));
+      const zonas = {}; db.fugas.forEach(f => { const k = f.lugar.trim().toLowerCase(); zonas[k] = (zonas[k] || 0) + 1; });
+      const top = Object.entries(zonas).sort((x, y) => y[1] - x[1]).slice(0, 8), esAdm = user.rol === 'Administrador';
+      $('#vista').innerHTML = `
+        <div class="card"><h2>Reporte mensual y comparación</h2>
+          <p class="sub">Compara dos periodos. El promedio por alumno usa ${ALUMNOS.toLocaleString()} alumnos.</p>
+          <label>Mes del reporte</label><select onchange="repA=this.value;reportes()">${opts(repA)}</select>
+          <label>Comparar contra</label><select onchange="repB=this.value;reportes()">${opts(repB)}</select>
+          <table><tr><th>Indicador</th><th>${mesTxt(repA)}</th><th>${mesTxt(repB)}</th><th>Cambio</th></tr>
+          ${FILAS.map(([t, k, d]) => `<tr><td>${t}</td><td><b>${fmtV(A[k], d)}</b></td><td>${fmtV(B[k], d)}</td><td>${cam(A[k], B[k])}</td></tr>`).join('')}</table>
+          <button class="btn" onclick="csvReporte()">Descargar CSV</button> <button class="btn btn-sec" onclick="window.print()">Imprimir / PDF</button></div>
+        <div class="card"><h2>Línea base e impacto (antes y después)</h2>
+          ${db.base ? `<p class="sub">Línea base: <b>${db.base.prom.toLocaleString()} L/día</b> (primeros ${db.base.dias} días con registro, desde ${db.base.desde}).</p>` : '<p class="sub">Registra consumos para obtener la línea base.</p>'}
+          ${antes && antes.mes !== desp.mes ? `<table><tr><th>Indicador</th><th>Antes (${mesTxt(antes.mes)})</th><th>Después (${mesTxt(desp.mes)})</th></tr>
+          ${[['Consumo promedio (L/día)', 'prom'], ['Litros por alumno/día', 'alu', 2], ['Fugas reportadas', 'fugas'], ['Tiempo de atención (días)', 't', 1]].map(([t, k, d]) => `<tr><td>${t}</td><td>${fmtV(antes[k], d)}</td><td><b>${fmtV(desp[k], d)}</b></td></tr>`).join('')}</table>` : '<p class="sub">Aún solo hay datos de un mes; la comparación aparecerá cuando haya otro.</p>'}</div>
+        <div class="card"><h2>Metas de reducción</h2>
+          ${esAdm ? `<label>Mes</label><input id="tPer" type="month" value="${hoy().slice(0, 7)}"><label>Reducción deseada (%)</label><input id="tPct" type="number" min="1" max="100" value="10"><button class="btn" onclick="run(saveMeta)">Guardar meta</button>` : ''}
+          <table><tr><th>Mes</th><th>Meta</th><th>Objetivo</th><th>Real</th></tr>
+          ${db.metas.map(m => { const r = resumen(m.periodo).prom; return `<tr><td>${mesTxt(m.periodo)}</td><td>-${m.porcentaje}%</td><td>${m.consumoObjetivo.toLocaleString()} L/día</td><td>${r == null ? '-' : r.toLocaleString() + ' L/día ' + (r <= m.consumoObjetivo ? '✅' : '⚠️')}</td></tr>`; }).join('') || '<tr><td colspan="4">Sin metas.</td></tr>'}</table></div>
+        <div class="card"><h2>Zonas con más fugas</h2><table><tr><th>Lugar</th><th>Reportes</th></tr>${top.map(([l, n]) => `<tr><td>${esc(l)}</td><td><b>${n}</b></td></tr>`).join('') || '<tr><td colspan="2">Sin fugas.</td></tr>'}</table></div>`;
+    }
+    async function saveMeta() { await api('POST', 'metas', { periodo: $('#tPer').value, porcentaje: Number($('#tPct').value) }); await cargar(); reportes(); }
+    function csvReporte() {
+      const A = resumen(repA), B = resumen(repB), rows = [['Indicador', mesTxt(repA), mesTxt(repB)], ...FILAS.map(([t, k, d]) => [t, fmtV(A[k], d), fmtV(B[k], d)])];
+      const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' })); l.download = 'reporte-' + repA + '.csv'; l.click();
+    }
+    const TIPS = [['Reporta las fugas', 'Una llave goteando puede perder más de 30 litros al día. Repórtala en la pestaña Fugas.'], ['Cierra bien la llave', 'Verifica que no quede goteando al lavarte las manos.'], ['Cierra mientras te enjabonas', 'No dejes correr el agua mientras te enjabonas.'], ['Sanitarios', 'Avisa si un sanitario se queda corriendo o la palanca no sube.'], ['Riego', 'Riega los jardines temprano o al atardecer y con manguera cerrada entre usos.'], ['Bebederos', 'Llena tu botella en lugar de dejar correr el chorro.'], ['Trapea con cubeta', 'Usa cubeta en lugar de manguera para limpiar patios y salones.'], ['Cuéntales a otros', 'Comparte lo aprendido en tu grupo y apoya la meta del plantel.']];
+    function ahorro() {
+      const per = hoy().slice(0, 7), r = resumen(per), ahorro = db.base && r.prom != null ? Math.round((db.base.prom - r.prom) * r.dias) : null;
+      $('#vista').innerHTML = `${db.base ? `<div class="card"><h2>Indicador ambiental · ${mesTxt(per)}</h2>${ahorro == null ? '<p class="sub">Aún no hay consumos este mes.</p>' : ahorro > 0 ? `<div class="kpi" style="--c:#10b981"><small>AGUA AHORRADA VS LÍNEA BASE</small><b>${ahorro.toLocaleString()} L</b><small>≈ ${Math.round(ahorro / 20).toLocaleString()} garrafones de 20 L</small></div>` : '<p class="sub">Este mes aún no baja del consumo de la línea base. ¡Entre todos se puede!</p>'}</div>` : ''}
+        <div class="card"><h2>Recomendaciones de ahorro</h2>${TIPS.map(([t, d]) => `<div class="aviso ok"><b>${t}.</b> ${d}</div>`).join('')}</div>`;
+    }
+    function bitacoraVista() {
+      $('#vista').innerHTML = `<div class="card"><h2>Bitácora de modificaciones</h2><p class="sub">Últimas 100 operaciones importantes (fecha, usuario y acción).</p>
+        <button class="btn" onclick="run(respaldo)">Descargar respaldo (JSON)</button>
+        <table><tr><th>Fecha</th><th>Usuario</th><th>Acción</th></tr>${db.bitacora.map(b => `<tr><td>${esc(b.fecha.slice(0, 16).replace('T', ' '))}</td><td>${esc(b.usuario)} <small>${esc(b.rol)}</small></td><td>${esc(b.accion)}</td></tr>`).join('') || '<tr><td colspan="3">Sin registros.</td></tr>'}</table></div>`;
+    }
+    async function respaldo() {
+      const r = await fetch(API_BASE + '/api/respaldo', { headers: { 'X-Token': token } }); if (!r.ok) throw new Error('No se pudo generar el respaldo.');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'respaldo-simcra-' + hoy() + '.json'; a.click();
+    }
+
+    // ---- Mantenimiento y alumnos ----
+    function mantenimiento() {
+      const total = db.mantenimientos.reduce((s, m) => s + Number(m.costo || 0), 0);
+      const edita = OPER.includes(user.rol);
+      $('#view').innerHTML = `
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+          ${edita ? `<div class="card"><h3>Registrar mantenimiento</h3>
+            <label>Fecha</label><input id="mFec" type="date" value="${hoy()}">
+            <label>Actividad</label><input id="mAct" placeholder="Ej. Cambio de válvula">
+            <label>Fuga relacionada (opcional)</label><select id="mFug"><option value="">Ninguna</option>${db.fugas.map(f => `<option value="${f.id}">${esc(f.folio)} · ${esc(f.lugar)}</option>`).join('')}</select><label>Observaciones</label><input id="mObs" maxlength="200">
+          <label>Costo ($ MXN)</label><input id="mCos" type="number" min="0" value="0">
+            <button class="btn" onclick="run(addMant)">Guardar</button></div>` : ''}
+          <div class="card"><h3>Historial (${money(total)})</h3>
+            ${db.mantenimientos.length ? `<table><tr><th>Fecha</th><th>Actividad</th><th>Fuga</th><th>Responsable</th><th>Costo</th></tr>
+              ${db.mantenimientos.map(m => `<tr><td>${m.fecha}</td><td>${esc(m.actividad)}<br><small>${esc(m.observaciones || '')}</small></td><td>${esc((db.fugas.find(f => f.id === m.idFuga) || {}).folio || '-')}</td><td>${esc(m.responsable || '')}</td><td><b>${money(m.costo)}</b></td></tr>`).join('')}</table>` : '<p class="sub">Sin registros.</p>'}
+          </div>
+        </div>`;
+    }
+    async function addMant() {
+      const actividad = $('#mAct').value.trim(); if (!actividad) return alert('Escribe la actividad.');
+      await api('POST', 'mantenimientos', { fecha: $('#mFec').value || hoy(), actividad, costo: Number($('#mCos').value) || 0, idFuga: $('#mFug').value, observaciones: $('#mObs').value.trim() }); await ir('mantenimiento');
+    }
+    function alumnosVista() {
+      $('#view').innerHTML = `<div class="card"><h3>Alumnos registrados (${alumnos.length})</h3>
+        ${alumnos.length ? `<table><tr><th></th><th>Nombre</th><th>Grado y grupo</th><th>Pronombre</th><th>Correo</th></tr>
+          ${alumnos.map(u => `<tr><td>${avatar(u)}</td><td>${esc(u.nombre)}</td><td>${u.grado || '-'}°${esc(u.grupo || '')}</td><td>${esc(u.pronombre) || '<small>-</small>'}</td><td>${u.correo ? esc(u.correo) : '<small>Sin correo</small>'}</td></tr>`).join('')}</table>` : '<p class="sub">Aún no hay alumnos registrados.</p>'}</div>`;
+    }
+
+    // ---- Perfil (el editor ocupa toda la pantalla) ----
+    function perfil() {
+      $('#view').innerHTML = `
+        <div class="card" style="min-height:70vh">
+          <div class="perfil-hero">
+            ${user.foto ? `<img class="grande" src="${esc(user.foto)}" alt="">` : `<div class="grande">${esc(user.nombre[0])}</div>`}
+            <div><h2>${esc(user.nombre)}</h2>
+              <p class="sub" style="font-size:1.3rem">${esc(user.rol)}${user.pronombre ? ' · ' + esc(user.pronombre) : ''}</p>
+              <button class="btn" onclick="abrirEditor()">✎ Modificar perfil</button></div>
+          </div>
+          <div class="perfil-datos">
+            <div><small>Rol</small><b>${esc(user.rol)}</b></div>
+            <div><small>Pronombre</small><b>${esc(user.pronombre) || 'Sin indicar'}</b></div>
+            ${user.rol === 'Alumno' ? `<div><small>Grado y grupo</small><b>${user.grado}° ${esc(user.grupo)}</b></div>` : ''}
+            <div><small>Correo</small><b>${esc(user.correo) || 'Sin correo'}</b></div>
+          </div>
+        </div>`;
+    }
+    function abrirEditor() {
+      delete FOTOS.pcEd;
+      $('#editorBox').innerHTML = `<div class="editor">
+        <div class="cab"><h2>Modificar perfil</h2>
+          <div class="fila"><button class="btn btn-sec" onclick="cerrarEditor()">Cancelar</button><button class="btn" onclick="run(guardarPerfil)">Guardar cambios</button></div></div>
+        <div class="cols">
+          <div class="centro">${pic('pcEd', user.foto)}<small class="opc">Toca el círculo para cambiar tu foto</small>
+            ${user.foto ? `<p><button class="btn btn-sec" onclick="FOTOS.pcEd='';$('#pcEd').style.backgroundImage='';$('#pcEd span').textContent='+'">Quitar foto</button></p>` : ''}</div>
+          <div class="campos">
+            <div><label>Nombre</label><input id="eNom" value="${esc(user.nombre)}"></div>
+            <div><label>Pronombre</label><input id="ePro" list="pros" maxlength="30" value="${esc(user.pronombre)}" placeholder="Ej. Ella, Él, Elle…">
+              <datalist id="pros"><option>Él</option><option>Ella</option><option>Elle</option><option>Él/Ellos</option><option>Ella/Ellas</option></datalist></div>
+            <div><label>Correo electrónico <span class="opc">(opcional)</span></label><input id="eMail" type="email" value="${esc(user.correo)}"></div>
+            ${user.rol === 'Alumno' ? `<div><label>Grado</label><select id="eGra">${GRADOS.map(g => `<option ${g == user.grado ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
+              <div><label>Grupo</label><select id="eGru">${GRUPOS.map(g => `<option ${g === user.grupo ? 'selected' : ''}>${g}</option>`).join('')}</select></div>` : ''}
+            <div><label>Nueva contraseña <span class="opc">(déjala vacía para no cambiarla)</span></label><input id="ePass" type="password" autocomplete="new-password"></div>
+          </div>
+        </div></div>`;
+      document.body.style.overflow = 'hidden';
+    }
+    function cerrarEditor() { $('#editorBox').innerHTML = ''; document.body.style.overflow = ''; }
+    async function guardarPerfil() {
+      const correo = $('#eMail').value.trim();
+      if (correo && !/^\S+@\S+\.\S+$/.test(correo)) return alert('Revisa tu correo electrónico.');
+      const b = { nombre: $('#eNom').value, pronombre: $('#ePro').value.trim(), correo, pass: $('#ePass').value };
+      if (user.rol === 'Alumno') { b.grado = $('#eGra').value; b.grupo = $('#eGru').value; }
+      if (FOTOS.pcEd) b.foto = FOTOS.pcEd; else if (FOTOS.pcEd === '') b.quitarFoto = true;
+      user = await api('PATCH', 'perfil', b); token = user.token;
+      try { localStorage.setItem('simcra_token', token); } catch (e) {}
+      cerrarEditor(); alert('Perfil actualizado.'); await ir('perfil');
+    }
+
+    // ---- Arranque ----
+    (async () => {
+      try { if (token) { user = await api('GET', 'yo'); user.token = token; tab = TABS.find(t => puede(t[2]))[0]; await ir(tab); return; } }
+      catch (e) { user = null; if (e.status === 401) { token = null; try { localStorage.removeItem('simcra_token'); } catch (x) {} } }
+      nav(); loginForm();
+    })();
+  </script>
+</body>
+</html>
