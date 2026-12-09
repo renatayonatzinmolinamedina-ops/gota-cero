@@ -19,12 +19,12 @@ Crea un repositorio **privado** y sube esta carpeta (incluye tu carpeta `img`).
 Después de que Render arranque bien, puedes borrarlo del repositorio.
 
 ## 4. Crear el servicio en Render
-**Opción rápida (Blueprint):** New > **Blueprint** > elige el repositorio. Render lee `render.yaml` y solo te pide `MYSQL_URL`:
-pega la *Service URI* de Aiven tal cual (`mysql://avnadmin:...@...aivencloud.com:PUERTO/defaultdb?ssl-mode=REQUIRED`).
-Las 4 claves `CLAVE_*` se generan solas; las ves en el servicio > **Environment**.
-Las tablas llevan el prefijo `simcra_`, así que puedes usar el mismo servidor de Aiven que otros proyectos.
-
-**Opción manual:** New > **Web Service** > Runtime Node, Build `npm install`, Start `npm start`, y agrega las variables de `.env.example`.
+New > **Web Service** > conecta el repositorio.
+- Runtime: Node
+- Build Command: `npm install`
+- Start Command: `npm start`
+En **Environment** agrega las variables de `.env.example`
+(`MYSQL_URL` y cambia las 4 claves `CLAVE_*`).
 Si la contraseña tiene símbolos (@ # / :), en `MYSQL_URL` escríbelos codificados (por ejemplo `@` → `%40`).
 
 ## 5. Comprobar

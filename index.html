@@ -2,87 +2,41 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0d0710">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SIMCRA · CBTis 166</title>
-  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- Pantalla de carga: la cisterna se llena -->
-  <div id="preloader" title="Clic para saltar">
-    <div class="pl-core">
-      <svg viewBox="0 0 170 170"><defs><linearGradient id="gPl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6b81"/><stop offset=".6" stop-color="#ff3d5e"/><stop offset="1" stop-color="#4de3ff"/></linearGradient></defs>
-        <circle class="trk" cx="85" cy="85" r="78"/><circle class="prg" cx="85" cy="85" r="78"/></svg>
-      <div class="pl-tank"><i class="pl-water"></i></div>
-      <b class="pl-pct" id="plPct">0%</b>
-    </div>
-    <div class="pl-title" id="plTitle">SIMCRA</div>
-    <div class="pl-sub">Cuidado del agua · CBTis 166</div>
-  </div>
-
-  <!-- Fondo vivo -->
-  <div class="fx-layer" aria-hidden="true"><i class="au a1"></i><i class="au a2"></i><i class="au a3"></i><i class="grid-lines"></i><i class="grain"></i></div>
-  <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
-  <div class="waves" aria-hidden="true">
-    <svg class="w1" viewBox="0 0 1440 90" preserveAspectRatio="none"><path d="M0 50 C180 20 360 80 540 50 S900 20 1080 50 1260 80 1440 50 V90 H0Z M1440 50 C1620 20 1800 80 1980 50 S2340 20 2520 50 2700 80 2880 50 V90 H1440Z" fill="rgba(255,61,94,.18)"/></svg>
-    <svg class="w2" viewBox="0 0 1440 90" preserveAspectRatio="none"><path d="M0 60 C240 35 480 85 720 60 S1200 35 1440 60 V90 H0Z M1440 60 C1680 35 1920 85 2160 60 S2640 35 2880 60 V90 H1440Z" fill="rgba(77,227,255,.12)"/></svg>
-  </div>
-
-  <!-- Entrada (login / registro) -->
+  <!-- Entrada estilo Instagram (blanco con rojo) -->
   <div class="ig" id="ig" style="display:none">
-    <section class="ig-izq">
-      <div class="ig-brand"><span class="logo-slot"></span><div><b>SIMCRA</b><small>CBTIS 166 · DGETI</small></div></div>
-      <div class="ig-copy">
-        <span class="ig-kicker"><i></i>Monitoreo del agua en tiempo real</span>
-        <h2>Cuida el agua de tu escuela, <em>gota a gota.</em></h2>
-        <p>Cisternas, consumos, fugas, reportes y metas de ahorro del plantel en un solo lugar. Todos participan: alumnos, docentes, mantenimiento y dirección.</p>
-        <div class="ig-chips"><span>💧 Niveles de cisternas</span><span>🚨 Reporte de fugas</span><span>📊 Gráficas por grupo</span><span>🌱 Metas de ahorro</span></div>
+    <div class="ig-izq">
+      <img class="dg" src="img/dgeti.png" alt="DGETI">
+      <h2>Cuida el agua de tu escuela, <em>CBTis 166</em>.</h2>
+      <div class="ig-arte">
+        <div class="foto f1" style="background:#fff;display:grid;place-items:center"><img src="img/dgeti.png" alt="" style="width:80%"></div>
+        <img class="foto f2" src="img/cbtis166.jpg" alt="CBTis 166" style="object-position:28% 50%">
+        <div class="foto f3" style="background:linear-gradient(160deg,#fb7185,#9f1239);display:grid;place-items:center;color:#fff;font-weight:900;font-size:1.6rem;text-align:center;padding:12px">CBTis<br>166<br>💧</div>
       </div>
-      <div class="orb-zone" aria-hidden="true">
-        <div class="orb-scene" id="orbScene">
-          <div class="orb-floor"></div>
-          <div class="ring3d r3"><div class="rot"></div></div>
-          <div class="ring3d r1"><div class="rot"><i class="sat"></i></div></div>
-          <div class="ring3d r2"><div class="rot"><i class="sat"></i></div></div>
-          <div class="orb" title="¿Qué pasa si le picas?">
-            <svg viewBox="0 0 500 160" preserveAspectRatio="none"><defs><linearGradient id="gOw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9af0ff"/><stop offset=".5" stop-color="#12c8ee"/><stop offset="1" stop-color="#064e63"/></linearGradient></defs>
-              <path class="ow2" d="M0 30 C60 10 120 50 180 30 S300 10 360 30 S440 50 500 30 V160 H0Z" fill="rgba(154,240,255,.35)"/>
-              <path class="ow1" d="M0 40 C60 20 125 60 190 40 S310 20 375 40 S450 60 500 40 V160 H0Z" fill="url(#gOw)"/></svg>
-            <i class="shine"></i>
-            <i class="obub" style="left:30%;width:6px;height:6px;animation-duration:3.2s"></i><i class="obub" style="left:55%;animation-duration:4.1s;animation-delay:-1.4s"></i><i class="obub" style="left:70%;width:5px;height:5px;animation-duration:2.7s;animation-delay:-.6s"></i>
-          </div>
-          <div class="orb-card oc1"><b>3</b>cisternas monitoreadas</div>
-          <div class="orb-card oc2">🔔 Alerta de consumo alto</div>
-          <div class="orb-card oc3"><b>−10%</b>meta de ahorro</div>
-        </div>
-      </div>
-    </section>
-    <section class="ig-der"><div class="login-card" id="igForm"></div></section>
+    </div>
+    <div class="ig-der" id="igForm"></div>
   </div>
 
   <header id="head" style="display:none">
     <div class="marca">
-      <span class="marca-logo logo-slot" title="SIMCRA"></span>
       <div>
         <h1>SIMCRA · Cuidado del Agua</h1>
         <p>Monitoreo y reducción del consumo escolar · CBTis 166</p>
       </div>
     </div>
-    <div class="der"><div id="badge" class="pill"></div></div>
+    <div class="der"><div id="badge" class="pill"></div><img class="logo-esq" src="img/logo-cbtis.png" alt="CBTis cuida el agua"></div>
   </header>
   <div class="layout">
     <nav id="menu"></nav>
     <main id="view"></main>
   </div>
   <div id="editorBox"></div>
-  <div id="toasts"></div>
 
-  <script src="js/fx.js?v=2"></script>
-  <script src="js/eggs.js?v=2"></script>
   <script>
     const $ = s => document.querySelector(s);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -90,17 +44,6 @@
     const pad = n => String(n).padStart(2, '0');
     const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());   // fecha local
     const hoy = () => iso(new Date());
-    // ---- Identidad visual, avisos y tema de gráficas ----
-    const LOGO = '<svg class="logo-svg" viewBox="0 0 64 72" aria-hidden="true"><defs><linearGradient id="lgR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb3bf"/><stop offset=".45" stop-color="#ff3d5e"/><stop offset="1" stop-color="#7f0f2b"/></linearGradient><linearGradient id="lgA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9f7ff"/><stop offset="1" stop-color="#0b7d99"/></linearGradient><clipPath id="lgC"><path d="M32 11C40 23 49 32 49 45a17 17 0 0 1-34 0C15 32 24 23 32 11z"/></clipPath></defs><path d="M32 2C42 17 58 29 58 45a26 26 0 0 1-52 0C6 29 22 17 32 2z" fill="url(#lgR)"/><path d="M32 11C40 23 49 32 49 45a17 17 0 0 1-34 0C15 32 24 23 32 11z" fill="#1a0610"/><g clip-path="url(#lgC)"><path class="lw" d="M4 44c6-4 12 4 18 0s12-4 18 0 12 4 18 0 8-2 10 0v30H4z" fill="url(#lgA)"/></g><path d="M21 40a12 12 0 0 1 5-9" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".8"/></svg>';
-    const pintarLogos = () => document.querySelectorAll('.logo-slot').forEach(el => { if (!el.firstChild) el.innerHTML = LOGO; });
-    const toast = (m, t) => window.SX && SX.toast ? SX.toast(m, t) : window.__alert(m);
-    window.__alert = window.alert.bind(window);
-    window.alert = m => toast(m, /guardad|actualizad|listo/i.test(m) ? 'ok' : 'warn');
-    if (window.Chart) {
-      Chart.defaults.color = '#c49ea7'; Chart.defaults.font.family = "'Plus Jakarta Sans', 'Segoe UI', sans-serif"; Chart.defaults.borderColor = 'rgba(255,170,185,.08)';
-      Object.assign(Chart.defaults.plugins.tooltip, { backgroundColor: 'rgba(22,8,16,.95)', borderColor: 'rgba(255,107,129,.45)', borderWidth: 1, padding: 12, cornerRadius: 12, titleColor: '#fff', bodyColor: '#f1d4da', displayColors: false });
-      Chart.defaults.animation.duration = 1100; Chart.defaults.animation.easing = 'easeOutQuart';
-    }
     const ALUMNOS = 1200;
     const GRADOS = [1, 2, 3, 4, 5, 6], GRUPOS = ['A', 'B'], TIPOS = ['Llave', 'Sanitario', 'Tubería', 'Cisterna/Tinaco', 'Jardín', 'Bebedero', 'Otro'];
 
@@ -116,7 +59,7 @@
       if (!r.ok) { const er = new Error((j && j.error) || 'Error del servidor (' + r.status + ').'); er.status = r.status; throw er; }
       return j;
     };
-    async function run(f) { try { await f(); } catch (e) { toast(e.message, 'bad'); if (e.status === 401 && user) salir(true); } }
+    async function run(f) { try { await f(); } catch (e) { alert(e.message); if (e.status === 401 && user) salir(true); } }
 
     let db = { cisternas: [], consumos: [], consumosGrupo: [], fugas: [], publicaciones: [], mantenimientos: [], usuarios: [] };
     let user = null, tab = 'inicio', charts = [], img = null, alumnos = [];
@@ -148,8 +91,8 @@
       const ig = $('#ig');
       if (!user) { ig.style.display = 'grid'; $('#head').style.display = 'none'; $('#menu').innerHTML = ''; $('#view').innerHTML = ''; document.body.style.overflow = 'hidden'; return; }
       ig.style.display = 'none'; $('#head').style.display = 'flex'; document.body.style.overflow = '';
-      $('#badge').innerHTML = `${avatar(user)}<span>${esc(user.nombre)} <small>· ${user.rol}${user.grado ? ' · ' + user.grado + '°' + user.grupo : ''}</small></span><button class="salir" onclick="salir()">Salir</button>`; pintarLogos();
-      $('#menu').innerHTML = `<a class="logo" title="SIMCRA">${LOGO}</a><div class="items">` +
+      $('#badge').innerHTML = `${avatar(user)}${esc(user.nombre)} · ${user.rol}${user.grado ? ' · ' + user.grado + '°' + user.grupo : ''}<button class="salir" onclick="salir()">Salir</button>`;
+      $('#menu').innerHTML = `<a class="logo"><img src="img/dgeti.png" alt="DGETI"></a><div class="items">` +
         TABS.filter(([, , r]) => puede(r)).map(([id, txt]) => circ(id, txt, tab === id ? 'active' : '', `run(()=>ir('${id}'))`)).join('') +
         `</div>` + circ('salir', 'Salir', 'exit', 'salir()');
     }
@@ -195,7 +138,7 @@
     function loginForm() {
       const reg = modoLogin === 'registro';
       $('#igForm').innerHTML = reg ? `
-        <div class="lc-head">${LOGO}<div><h3>Crear cuenta</h3><p>Únete a la red que cuida el agua del plantel.</p></div></div>
+        <h3>Crear cuenta nueva</h3>
         <div class="centro">${pic('pcReg', null)}<small class="opc">Toca el círculo para poner tu foto (opcional)</small></div>
         <div class="campo"><input id="rNom" placeholder=" " autocomplete="off"><span>Nombre completo</span></div>
         <div class="campo"><select id="rRol" onchange="rolCambia()"><option>Alumno</option><option>Docente</option><option>Mantenimiento</option><option>Administrador</option><option>Directivo</option></select><span>Soy…</span></div>
@@ -205,30 +148,22 @@
         </div>
         <div id="rCla" class="campo" style="display:none"><input id="rClave" type="password" placeholder=" "><span>Clave del plantel</span></div>
         <div class="campo"><input id="rMail" type="email" placeholder=" "><span>Correo electrónico (opcional)</span></div>
-        <div class="campo"><input id="rPass" type="password" placeholder=" " onkeydown="if(event.key==='Enter')enviar(registrar2)"><span>Contraseña</span></div>
-        <button class="btn-ig" id="btnIg" onclick="enviar(registrar2)">Registrarme</button>
+        <div class="campo"><input id="rPass" type="password" placeholder=" " onkeydown="if(event.key==='Enter')run(registrar2)"><span>Contraseña</span></div>
+        <button class="btn-ig" onclick="run(registrar2)">Registrarme</button>
         <div class="sep">¿Ya tienes cuenta?</div>
         <button class="btn-out" onclick="modoLogin='login';loginForm()">Iniciar sesión</button>` : `
-        <div class="lc-head">${LOGO}<div><h3>Bienvenido</h3><p>Inicia sesión para continuar.</p></div></div>
-        <div class="campo"><input id="lNom" placeholder=" " autocomplete="username" onkeydown="if(event.key==='Enter')enviar(entrar)"><span>Nombre de usuario</span></div>
+        <h3>Iniciar sesión en SIMCRA</h3>
+        <div class="campo"><input id="lNom" placeholder=" " autocomplete="username" onkeydown="if(event.key==='Enter')run(entrar)"><span>Nombre de usuario</span></div>
         <div class="roles" id="lRolBox"><p>Entrar como:</p>
           <button type="button" class="rolbtn on" data-r="Alumno" onclick="pickRol(this)"><b>Alumno</b><small>Fugas, publicar y perfil</small></button>
           <button type="button" class="rolbtn" data-r="Administrador" onclick="pickRol(this)"><b>Administrador</b><small>Todo el sistema</small></button>
           <button type="button" class="rolbtn" data-r="Directivo" onclick="pickRol(this)"><b>Directivo</b><small>Gráficas y seguimiento</small></button><button type="button" class="rolbtn" data-r="Mantenimiento" onclick="pickRol(this)"><b>Mantenimiento</b><small>Niveles, consumo y fugas</small></button><button type="button" class="rolbtn" data-r="Docente" onclick="pickRol(this)"><b>Docente</b><small>Consulta y reportes</small></button></div>
-        <div class="campo"><input id="lPass" type="password" placeholder=" " autocomplete="current-password" onkeydown="if(event.key==='Enter')enviar(entrar)"><span>Contraseña</span></div>
-        <button class="btn-ig" id="btnIg" onclick="enviar(entrar)">Iniciar sesión</button>
+        <div class="campo"><input id="lPass" type="password" placeholder=" " autocomplete="current-password" onkeydown="if(event.key==='Enter')run(entrar)"><span>Contraseña</span></div>
+        <button class="btn-ig" onclick="run(entrar)">Iniciar sesión</button>
         <div class="sep">────────  o  ────────</div>
         <button class="btn-out" onclick="modoLogin='registro';loginForm()">Crear cuenta nueva</button>
-        <div class="pie">DGETI · CBTIS 166 · SIMCRA</div>`;
+        <div class="pie"><img src="img/dgeti.png" alt=""> DGETI · CBTis 166</div>`;
       delete FOTOS.pcReg;
-    }
-    // Envía el formulario con animación de espera y "sacudida" si hay error
-    async function enviar(f) {
-      const b = $('#btnIg'); if (!b || b.classList.contains('busy')) return;
-      b.classList.add('busy');
-      try { await f(); }
-      catch (e) { toast(e.message, 'bad'); const c = $('#igForm'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
-      finally { b.classList.remove('busy'); }
     }
     function pickRol(b) { document.querySelectorAll('#lRolBox .rolbtn').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
     function rolCambia() {
@@ -240,7 +175,6 @@
       try { localStorage.setItem('simcra_token', token); } catch (e) {}
       tab = TABS.find(t => puede(t[2]))[0];
       await ir(tab);
-      if (window.SX && SX.eggs) SX.eggs.onLogin();
     }
     async function entrar() { await iniciar(await api('POST', 'login', { nombre: $('#lNom').value, rol: $('#lRolBox .on').dataset.r, pass: $('#lPass').value })); }
     async function registrar2() {
@@ -254,7 +188,6 @@
       const t = TABS.find(x => x[0] === tab);
       if (!t || !puede(t[2])) tab = TABS.find(x => puede(x[2]))[0];
       ({ inicio, registrar, fugas, publicaciones, graficas, mantenimiento, reportes, ahorro, bitacora: bitacoraVista, alumnos: alumnosVista, perfil })[tab]();
-      if (window.SX && SX.fx) SX.fx.enter($('#view'));
     }
 
     // ---- Inicio ----
@@ -279,7 +212,7 @@
           <div class="grid">
             ${db.cisternas.map(c => { const p = Math.round((c.actual / c.cap) * 100);
               return `<div class="tank-box"><div class="tank"><i class="${p < 30 ? 'low' : ''}" style="height:${p}%"></i><em>${p}%</em></div>
-                <b>${esc(c.nombre)}</b><br><small>${c.actual.toLocaleString()} / ${c.cap.toLocaleString()} L</small></div>`; }).join('')}
+                <b>${esc(c.nombre)}</b><br><small style="color:#7a4a52">${c.actual.toLocaleString()} / ${c.cap.toLocaleString()} L</small></div>`; }).join('')}
           </div>
           ${bajas.map(c => `<div class="aviso bad">Nivel bajo en ${esc(c.nombre)} (${Math.round((c.actual / c.cap) * 100)}%).</div>`).join('')}
           ${pend ? `<div class="aviso warn">Hay ${pend} fuga(s) sin atender.</div>` : ''}
@@ -447,26 +380,26 @@
           <div class="card"><h3>Consumo diario de la escuela</h3><p class="sub">Una línea que baja indica ahorro.</p><canvas id="cCons"></canvas></div>
         </div>
         <div class="card"><h3>Nivel de cisternas</h3><p class="sub">Litros disponibles ahora en cada cisterna.</p><canvas id="cCis"></canvas></div>`;
-      const eje = { ticks: { color: '#c49ea7', font: { size: 13 } }, grid: { color: 'rgba(255,170,185,.07)' }, border: { display: false } };
-      const opt = { responsive: true, plugins: { legend: { labels: { color: '#f1d4da', font: { size: 13 } } } }, scales: { x: eje, y: Object.assign({ beginAtZero: true }, eje) } };
+      const eje = { ticks: { color: '#7a4a52', font: { size: 14 } }, grid: { color: '#ffe4e6' } };
+      const opt = { responsive: true, plugins: { legend: { labels: { color: '#3b0a12', font: { size: 14 } } } }, scales: { x: eje, y: Object.assign({ beginAtZero: true }, eje) } };
       charts.push(new Chart($('#cGrp'), {
         type: 'bar',
-        data: { labels: todos.map(x => x.k), datasets: [{ label: 'Litros en la semana', data: tot, backgroundColor: todos.map((_, i) => i === sel ? '#ff3d5e' : 'rgba(255,170,185,.16)'), hoverBackgroundColor: todos.map((_, i) => i === sel ? '#ff6b81' : 'rgba(255,170,185,.3)'), borderRadius: 10, borderSkipped: false }] },
+        data: { labels: todos.map(x => x.k), datasets: [{ label: 'Litros en la semana', data: tot, backgroundColor: todos.map((_, i) => i === sel ? '#c8102e' : '#d6c9cb'), borderRadius: 8 }] },
         options: Object.assign({}, opt, { plugins: { legend: { display: false } }, onClick: (e, els) => { if (els.length) { const x = todos[els[0].index]; elegirGrupo(x.g, x.r); } } })
       }));
       charts.push(new Chart($('#cDia'), {
         type: 'bar',
-        data: { labels: fechas.map((f, i) => dias[i] + ' ' + f.slice(8)), datasets: [{ label: 'Litros usados', data: diario, backgroundColor: '#4de3ff', hoverBackgroundColor: '#9af0ff', borderRadius: 10, borderSkipped: false }] },
+        data: { labels: fechas.map((f, i) => dias[i] + ' ' + f.slice(8)), datasets: [{ label: 'Litros usados', data: diario, backgroundColor: '#e11d48', borderRadius: 8 }] },
         options: Object.assign({}, opt, { plugins: { legend: { display: false } } })
       }));
       charts.push(new Chart($('#cCons'), {
         type: 'line',
-        data: { labels: Object.keys(porDia()).sort().map(f => f.slice(5)), datasets: [{ label: 'Litros usados', data: Object.keys(porDia()).sort().map(f => porDia()[f]), borderColor: '#ff3d5e', backgroundColor: 'rgba(255,61,94,0.16)', tension: 0.4, fill: true, borderWidth: 3, pointBackgroundColor: '#fff', pointBorderColor: '#ff3d5e', pointRadius: 4, pointHoverRadius: 7 }] },
+        data: { labels: Object.keys(porDia()).sort().map(f => f.slice(5)), datasets: [{ label: 'Litros usados', data: Object.keys(porDia()).sort().map(f => porDia()[f]), borderColor: '#c8102e', backgroundColor: 'rgba(225,29,72,0.2)', tension: 0.3, fill: true }] },
         options: opt
       }));
       charts.push(new Chart($('#cCis'), {
         type: 'bar',
-        data: { labels: db.cisternas.map(c => c.nombre), datasets: [{ label: 'Litros actuales', data: db.cisternas.map(c => c.actual), backgroundColor: ['#9af0ff', '#4de3ff', '#12c8ee'], borderRadius: 10, borderSkipped: false }] },
+        data: { labels: db.cisternas.map(c => c.nombre), datasets: [{ label: 'Litros actuales', data: db.cisternas.map(c => c.actual), backgroundColor: ['#fb7185', '#e11d48', '#9f1239'], borderRadius: 8 }] },
         options: opt
       }));
     }
@@ -503,7 +436,7 @@
       const con = lista.filter(m => resumen(m).dias || db.fugas.some(f => f.fecha.startsWith(m))).sort(), antes = con[0] && resumen(con[0]), desp = resumen(hoy().slice(0, 7));
       const zonas = {}; db.fugas.forEach(f => { const k = f.lugar.trim().toLowerCase(); zonas[k] = (zonas[k] || 0) + 1; });
       const top = Object.entries(zonas).sort((x, y) => y[1] - x[1]).slice(0, 8), esAdm = user.rol === 'Administrador';
-      $('#view').innerHTML = `
+      $('#vista').innerHTML = `
         <div class="card"><h2>Reporte mensual y comparación</h2>
           <p class="sub">Compara dos periodos. El promedio por alumno usa ${ALUMNOS.toLocaleString()} alumnos.</p>
           <label>Mes del reporte</label><select onchange="repA=this.value;reportes()">${opts(repA)}</select>
@@ -529,11 +462,11 @@
     const TIPS = [['Reporta las fugas', 'Una llave goteando puede perder más de 30 litros al día. Repórtala en la pestaña Fugas.'], ['Cierra bien la llave', 'Verifica que no quede goteando al lavarte las manos.'], ['Cierra mientras te enjabonas', 'No dejes correr el agua mientras te enjabonas.'], ['Sanitarios', 'Avisa si un sanitario se queda corriendo o la palanca no sube.'], ['Riego', 'Riega los jardines temprano o al atardecer y con manguera cerrada entre usos.'], ['Bebederos', 'Llena tu botella en lugar de dejar correr el chorro.'], ['Trapea con cubeta', 'Usa cubeta en lugar de manguera para limpiar patios y salones.'], ['Cuéntales a otros', 'Comparte lo aprendido en tu grupo y apoya la meta del plantel.']];
     function ahorro() {
       const per = hoy().slice(0, 7), r = resumen(per), ahorro = db.base && r.prom != null ? Math.round((db.base.prom - r.prom) * r.dias) : null;
-      $('#view').innerHTML = `${db.base ? `<div class="card"><h2>Indicador ambiental · ${mesTxt(per)}</h2>${ahorro == null ? '<p class="sub">Aún no hay consumos este mes.</p>' : ahorro > 0 ? `<div class="kpi" style="--c:#10b981"><small>AGUA AHORRADA VS LÍNEA BASE</small><b>${ahorro.toLocaleString()} L</b><small>≈ ${Math.round(ahorro / 20).toLocaleString()} garrafones de 20 L</small></div>` : '<p class="sub">Este mes aún no baja del consumo de la línea base. ¡Entre todos se puede!</p>'}</div>` : ''}
+      $('#vista').innerHTML = `${db.base ? `<div class="card"><h2>Indicador ambiental · ${mesTxt(per)}</h2>${ahorro == null ? '<p class="sub">Aún no hay consumos este mes.</p>' : ahorro > 0 ? `<div class="kpi" style="--c:#10b981"><small>AGUA AHORRADA VS LÍNEA BASE</small><b>${ahorro.toLocaleString()} L</b><small>≈ ${Math.round(ahorro / 20).toLocaleString()} garrafones de 20 L</small></div>` : '<p class="sub">Este mes aún no baja del consumo de la línea base. ¡Entre todos se puede!</p>'}</div>` : ''}
         <div class="card"><h2>Recomendaciones de ahorro</h2>${TIPS.map(([t, d]) => `<div class="aviso ok"><b>${t}.</b> ${d}</div>`).join('')}</div>`;
     }
     function bitacoraVista() {
-      $('#view').innerHTML = `<div class="card"><h2>Bitácora de modificaciones</h2><p class="sub">Últimas 100 operaciones importantes (fecha, usuario y acción).</p>
+      $('#vista').innerHTML = `<div class="card"><h2>Bitácora de modificaciones</h2><p class="sub">Últimas 100 operaciones importantes (fecha, usuario y acción).</p>
         <button class="btn" onclick="run(respaldo)">Descargar respaldo (JSON)</button>
         <table><tr><th>Fecha</th><th>Usuario</th><th>Acción</th></tr>${db.bitacora.map(b => `<tr><td>${esc(b.fecha.slice(0, 16).replace('T', ' '))}</td><td>${esc(b.usuario)} <small>${esc(b.rol)}</small></td><td>${esc(b.accion)}</td></tr>`).join('') || '<tr><td colspan="3">Sin registros.</td></tr>'}</table></div>`;
     }
@@ -586,7 +519,7 @@
             ${user.rol === 'Alumno' ? `<div><small>Grado y grupo</small><b>${user.grado}° ${esc(user.grupo)}</b></div>` : ''}
             <div><small>Correo</small><b>${esc(user.correo) || 'Sin correo'}</b></div>
           </div>
-        </div>${window.SX && SX.eggs ? SX.eggs.cardHtml() : ''}`;
+        </div>`;
     }
     function abrirEditor() {
       delete FOTOS.pcEd;
@@ -625,7 +558,7 @@
       try { if (token) { user = await api('GET', 'yo'); user.token = token; tab = TABS.find(t => puede(t[2]))[0]; await ir(tab); return; } }
       catch (e) { user = null; if (e.status === 401) { token = null; try { localStorage.removeItem('simcra_token'); } catch (x) {} } }
       nav(); loginForm();
-    })().finally(() => { pintarLogos(); if (window.SX && SX.fx) SX.fx.ready(); });
+    })();
   </script>
 </body>
 </html>
