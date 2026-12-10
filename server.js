@@ -1,4 +1,4 @@
-// SIMCRA · servidor sin dependencias (Node 18+).  Uso:  node server.js   →  http://localhost:3000
+// Gota Cero · servidor sin dependencias (Node 18+).  Uso:  node server.js   →  http://localhost:3000
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
@@ -7,7 +7,7 @@ const ROLES = ['Alumno', 'Docente', 'Directivo', 'Administrador', 'Mantenimiento
 const OPER = ['Administrador', 'Mantenimiento'], VEN = ['Administrador', 'Directivo', 'Mantenimiento', 'Docente'];
 // Qué pestañas puede ver cada rol. Toda cuenta nueva es Alumno; el Administrador cambia el rol en "Accesos".
 const TABS = {
-  inicio: VEN, registrar: OPER, fugas: ROLES, graficas: VEN,
+  inicio: ROLES, registrar: OPER, fugas: ROLES, graficas: VEN, abastecimiento: ['Administrador', 'Directivo', 'Mantenimiento'],
   mantenimiento: ['Administrador', 'Directivo', 'Mantenimiento'], accesos: ['Administrador']
 };
 
@@ -20,7 +20,7 @@ let db;
 // Con MYSQL_URL (o MYSQL_HOST...) guarda en MySQL (administrable con phpMyAdmin). Sin ellas, usa simcra.json (uso local).
 const MYSQL_URL = process.env.MYSQL_URL || process.env.DATABASE_URL || '';
 const USA_MYSQL = !!(MYSQL_URL || process.env.MYSQL_HOST);
-const COLECCIONES = ['cisternas', 'consumos', 'consumosGrupo', 'fugas', 'mantenimientos', 'usuarios', 'lecturas', 'metas', 'bitacora'];
+const COLECCIONES = ['cisternas', 'consumos', 'consumosGrupo', 'fugas', 'mantenimientos', 'usuarios', 'lecturas', 'metas', 'bitacora', 'abastecimientos'];
 const tabla = c => 'simcra_' + c.replace(/[A-Z]/g, m => '_' + m.toLowerCase());   // consumosGrupo → simcra_consumos_grupo
 const claveFila = x => String((x && (x.folio || x.nombre || x.id || x.fecha || x.periodo)) || '').slice(0, 190);
 const firmaDe = filas => filas.length + ':' + crypto.createHash('sha1').update(filas.join('\n')).digest('hex');
@@ -76,7 +76,7 @@ const dbInicial = () => ({
     { id: 2, nombre: 'Cisterna 2', cap: 6500, actual: 4500 },
     { id: 3, nombre: 'Cisterna 3', cap: 4500, actual: 3000 }
   ],
-  consumos: [], consumosGrupo: [], fugas: [], mantenimientos: [], usuarios: [], lecturas: [], metas: [], bitacora: []
+  consumos: [], consumosGrupo: [], fugas: [], mantenimientos: [], usuarios: [], lecturas: [], metas: [], bitacora: [], abastecimientos: []
 });
 async function cargarDb() {
   if (USA_MYSQL) {
@@ -100,7 +100,7 @@ async function cargarDb() {
 
 async function iniciar() {
   await cargarDb();
-  ['lecturas', 'metas', 'bitacora', 'mantenimientos', 'consumosGrupo'].forEach(k => { if (!db[k]) db[k] = []; });
+  ['lecturas', 'metas', 'bitacora', 'mantenimientos', 'consumosGrupo', 'abastecimientos'].forEach(k => { if (!db[k]) db[k] = []; });
   db.consumos.forEach(c => { if (!c.id) c.id = uid(); });
 
   // Cuentas iniciales (solo si no existen). Son las cuentas que ya existían.
@@ -152,6 +152,7 @@ async function api(req, res, partes) {
     const u = db.usuarios.find(x => x.nombre.toLowerCase() === String(b.nombre || '').trim().toLowerCase());
     if (!u) return err(res, 401, 'No existe una cuenta con ese nombre. Toca "Crear cuenta" para registrarte primero.');
     if (hash(b.pass || '', u.salt) !== u.hash) return err(res, 401, 'Contraseña incorrecta.');
+    if (b.rol) { const ok = b.rol === 'Personal' ? ['Docente', 'Mantenimiento'] : [b.rol]; if (!ok.includes(u.rol)) return err(res, 403, 'Tu cuenta tiene permiso de ' + u.rol + '. Elige esa opción arriba para entrar.'); }
     crearToken(u); guardar();
     return send(res, 200, { ...publico(u), token: u.token });
   }
@@ -164,7 +165,8 @@ async function api(req, res, partes) {
     const autores = new Set(db.fugas.map(f => f.autor));
     const out = { fugas: db.fugas, usuarios: db.usuarios.filter(u => autores.has(u.nombre)).map(u => ({ nombre: u.nombre, foto: u.foto, rol: u.rol })) };
     const ve = t => TABS[t].includes(yo.rol);
-    if (ve('inicio') || ve('graficas') || ve('registrar')) { out.cisternas = db.cisternas; out.consumos = db.consumos; }
+    if (ve('graficas') || ve('registrar')) { out.cisternas = db.cisternas; out.consumos = db.consumos; }
+    if (ve('abastecimiento')) out.abastecimientos = db.abastecimientos;
     if (ve('mantenimiento')) out.mantenimientos = db.mantenimientos;
     if (ve('registrar')) out.lecturas = db.lecturas.slice(-30).reverse();
     return send(res, 200, out);
@@ -209,6 +211,19 @@ async function api(req, res, partes) {
     if (!String(b.actividad || '').trim()) return err(res, 400, 'Escribe la actividad.');
     const x = { id: uid(), fecha: b.fecha || hoy(), actividad: String(b.actividad).trim(), costo: Number(b.costo) || 0, responsable: yo.nombre, idFuga: String(b.idFuga || ''), observaciones: String(b.observaciones || '').slice(0, 200) };
     db.mantenimientos.push(x); guardar(); return send(res, 200, x);
+  }
+
+  if (r === 'abastecimientos' && m === 'POST') {
+    if (!necesita(...OPER)) return;
+    const l = Number(b.litros); if (!(l > 0)) return err(res, 400, 'Escribe los litros.');
+    const x = { id: uid(), tipo: b.tipo === 'Ayuntamiento' ? 'Ayuntamiento' : 'Pipa', fecha: b.fecha || hoy(), litros: l, costo: Math.max(0, Number(b.costo) || 0), obs: String(b.obs || '').slice(0, 200), usuario: yo.nombre };
+    db.abastecimientos.push(x); db.abastecimientos.sort((a, z) => a.fecha.localeCompare(z.fecha)); guardar(); return send(res, 200, x);
+  }
+  if (r === 'abastecimientos' && m === 'DELETE') {
+    if (!necesita(...OPER)) return;
+    const n = db.abastecimientos.length; db.abastecimientos = db.abastecimientos.filter(x => x.id !== id);
+    if (db.abastecimientos.length === n) return err(res, 404, 'No encontrado.');
+    guardar(); return send(res, 200, { ok: true });
   }
 
   // ---- Fugas: todos reportan; Administrador y Mantenimiento cambian el estado ----

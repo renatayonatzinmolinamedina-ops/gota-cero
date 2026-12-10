@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SIMCRA · CBTis 166</title>
+  <title>Gota Cero · CBTis 166</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div id="fondo"></div><div id="cur"></div>
   <div id="toast"></div>
 
   <!-- Gradientes y recortes compartidos por las cisternas y la gota -->
@@ -22,7 +23,8 @@
     <clipPath id="clipOjoI"><ellipse cx="-24" cy="-8" rx="12.5" ry="13"/></clipPath>
     <clipPath id="clipOjoD"><ellipse cx="24" cy="-8" rx="12.5" ry="13"/></clipPath>
     <clipPath id="clipBoca"><path d="M-22,12 Q0,44 22,12 Q0,20 -22,12Z"/></clipPath>
-    <clipPath id="clipCuerpo"><path d="M36,62 V220 Q36,234 100,234 Q164,234 164,220 V62Z"/></clipPath>
+    <clipPath id="clipCuerpo"><path d="M32,56 V196 Q32,212 100,212 Q168,212 168,196 V56Z"/></clipPath>
+    <linearGradient id="gCilindro" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3d2a30"/><stop offset=".35" stop-color="#2a191f"/><stop offset=".7" stop-color="#1a0d12"/><stop offset="1" stop-color="#33232a"/></linearGradient>
     <linearGradient id="gAgua" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8aeeff"/><stop offset=".45" stop-color="#1aa0c8"/><stop offset="1" stop-color="#0a5a86"/></linearGradient>
     <linearGradient id="gAguaAmbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#eba02c"/><stop offset="1" stop-color="#a65d12"/></linearGradient>
     <linearGradient id="gAguaRoja" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a9a"/><stop offset=".5" stop-color="#e03347"/><stop offset="1" stop-color="#8a1226"/></linearGradient>
@@ -35,18 +37,20 @@
   <!-- Entrada -->
   <div class="ig" id="ig" style="display:none">
     <div class="ig-izq">
-      <div class="marca"><img src="img/logo.jpeg" alt="DGETI"><div>DGETI<br>CBTis No. 166</div></div>
-      <h2>Cuida el agua de tu escuela, <em>CBTis 166</em>.</h2>
-      <div class="ventana"><div class="bar"><i></i><i></i><i></i><span>cbtis166 / plantel.jpg</span></div><img src="img/cbtt.jpeg" alt="CBTis 166"></div>
-      <div class="cod"><b>$</b> simcra --cuidar-el-agua</div>
+      <div class="stage"><img class="logoC" src="img/logo.jpeg" alt="DGETI CBTis 166"></div>
+      <div class="marcaT">DGETI · CBTis No. 166</div>
+      <h2>Gota <em>Cero</em></h2>
+      <p class="lema">CBTis cuida el agua</p>
+      <p class="pista">Arrastra la gotita · doble clic para regresarla</p>
     </div>
     <div class="ig-der" id="igForm"></div>
   </div>
+  <div id="gotaMov" title="¡Muéveme!"></div>
 
   <header id="head" style="display:none">
     <div>
-      <h1>SIMCRA<span class="cur">_</span></h1>
-      <p>// cuidado del agua · CBTis 166</p>
+      <h1>Gota Cero<span class="cur">_</span></h1>
+      <p>CBTis cuida el agua</p>
     </div>
     <div class="der"><div id="badge" class="pill"></div></div>
   </header>
@@ -83,16 +87,16 @@
     };
     async function run(f) { try { await f(); } catch (e) { aviso(e.message, e.status === 409 ? 'warn' : 'bad'); if (e.status === 401 && user) salir(true); } }
 
-    let db = { cisternas: [], consumos: [], fugas: [], mantenimientos: [], lecturas: [], usuarios: [] };
+    let db = { cisternas: [], consumos: [], fugas: [], mantenimientos: [], lecturas: [], usuarios: [], abastecimientos: [] };
     let user = null, tab = 'inicio', charts = [], img = null, cuentas = [], modoLogin = 'login';
     const PREV = {};
-    const cargar = async () => { db = Object.assign({ cisternas: [], consumos: [], mantenimientos: [], lecturas: [], usuarios: [] }, await api('GET', 'db')); };
+    const cargar = async () => { db = Object.assign({ cisternas: [], consumos: [], mantenimientos: [], lecturas: [], usuarios: [], abastecimientos: [] }, await api('GET', 'db')); };
 
     // ---- Roles y pestañas (el servidor también lo comprueba) ----
-    const TODOS = ['Alumno', 'Docente', 'Directivo', 'Administrador', 'Mantenimiento'];
+    const TODOS = ['Alumno', 'Docente', 'Directivo', 'Administrador', 'Mantenimiento'], VERABASTO = ['Administrador', 'Directivo', 'Mantenimiento'];
     const VEN = ['Administrador', 'Directivo', 'Mantenimiento', 'Docente'], OPER = ['Administrador', 'Mantenimiento'];
     const TABS = [
-      ['inicio', 'Inicio', VEN], ['registrar', 'Registrar', OPER], ['fugas', 'Fugas', TODOS], ['graficas', 'Gráficas', VEN],
+      ['inicio', 'Inicio', TODOS], ['registrar', 'Registrar', OPER], ['fugas', 'Fugas', TODOS], ['graficas', 'Gráficas', VEN], ['abastecimiento', 'Abasto', VERABASTO],
       ['mantenimiento', 'Mantto.', ['Administrador', 'Directivo', 'Mantenimiento']], ['accesos', 'Accesos', ['Administrador']]
     ];
     const puede = r => !r || (user && r.includes(user.rol));
@@ -100,7 +104,7 @@
     const ICON = {
       inicio: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', registrar: 'M12 2C12 2 5 10 5 15a7 7 0 0 0 14 0C19 10 12 2 12 2z', fugas: 'M12 3l10 18H2z',
       graficas: 'M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z', mantenimiento: 'M22 19l-9-9a5 5 0 0 0-6-6l3 3-2 2-3-3a5 5 0 0 0 6 6l9 9a2 2 0 0 0 3-3z',
-      accesos: 'M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
+      abastecimiento: 'M3 6h11v9H3zM14 9h4l3 3v3h-7zM7 16a2 2 0 1 0 .01 0zM17 16a2 2 0 1 0 .01 0z', accesos: 'M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
       salir: 'M9 3H4v18h5v-2H6V5h3zM16 7l5 5-5 5v-4H9v-2h7z'
     };
     const boton = (k, txt, cls, fn) => `<button class="${cls}" onclick="${fn}" title="${txt}"><svg viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg><span>${txt}</span></button>`;
@@ -109,8 +113,8 @@
 
     function nav() {
       const ig = $('#ig');
-      if (!user) { ig.style.display = 'grid'; $('#head').style.display = 'none'; $('#gota').style.display = 'none'; $('#menu').innerHTML = ''; $('#view').innerHTML = ''; document.body.style.overflow = 'hidden'; return; }
-      ig.style.display = 'none'; $('#head').style.display = 'flex'; $('#gota').style.display = 'block'; document.body.style.overflow = '';
+      if (!user) { ig.style.display = 'grid'; window.mostrarGotaMov && mostrarGotaMov(true); $('#head').style.display = 'none'; $('#gota').style.display = 'none'; $('#menu').innerHTML = ''; $('#view').innerHTML = ''; document.body.style.overflow = 'hidden'; return; }
+      ig.style.display = 'none'; window.mostrarGotaMov && mostrarGotaMov(false); $('#head').style.display = 'flex'; $('#gota').style.display = 'block'; document.body.style.overflow = '';
       $('#badge').innerHTML = `${avatar(user)}<span>${esc(user.nombre)}</span><span class="rol">${user.rol}${user.rol === 'Alumno' && user.grado ? ' · ' + user.grado + '°' + user.grupo : ''}</span><button class="salir" onclick="salir()">Salir</button>`;
       $('#menu').innerHTML = `<a class="logo"><img src="img/logo.jpeg" alt="DGETI"></a><div class="items">` +
         TABS.filter(([, , r]) => puede(r)).map(([id, txt]) => boton(id, txt, tab === id ? 'active' : '', `run(()=>ir('${id}'))`)).join('') + `</div>` + boton('salir', 'Salir', 'exit', 'salir()');
@@ -154,11 +158,15 @@
       <div id="pvw" class="polaroid" style="display:none"><img id="pv" alt=""></div>`;
 
     // ---- Entrada (iniciar sesión / crear cuenta) ----
+    let rolSel = 'Alumno';
+    const ENTRADAS = [['Alumno', 'Alumno'], ['Directivo', 'Directivo'], ['Administrador', 'Administrador'], ['Personal', 'Docente / Mantto.']];
     function loginForm() {
-      const reg = modoLogin === 'registro';
-      $('#igForm').innerHTML = reg ? `
-        <h3>Crear cuenta</h3>
-        <p class="nota">Toda cuenta nueva empieza como <b>Alumno</b>. Si necesitas otro acceso, el administrador te lo da.</p>
+      const reg = modoLogin === 'registro' && rolSel === 'Alumno', clave = rolSel === 'Personal' ? 'Docente' : rolSel;
+      const chips = `<div class="chips">${ENTRADAS.map(([id, t]) => `<button class="chip ${rolSel === id ? 'on' : ''}" onclick="rolSel='${id}';modoLogin='login';loginForm()">${t}</button>`).join('')}</div>
+        <div class="queHace"><b>${rolSel === 'Personal' ? 'Docente / Mantenimiento' : rolSel} puede:</b> ${PERMS[clave].si.slice(0, 3).join(' · ')}</div>`;
+      $('#igForm').innerHTML = chips + (reg ? `
+        <h3>Crear cuenta de alumno</h3>
+        <p class="nota">Toda cuenta nueva empieza como <b>Alumno</b>. Si necesitas otro acceso, la administradora te lo da.</p>
         <div class="campo"><input id="rNom" placeholder=" " autocomplete="off"><span>NOMBRE COMPLETO</span></div>
         <div class="dos">
           <div class="campo"><select id="rGra">${GRADOS.map(g => `<option>${g}</option>`).join('')}</select><span>GRADO</span></div>
@@ -168,77 +176,62 @@
         <button class="btn-ig" onclick="run(registrar2)">Registrarme</button>
         <div class="sep">¿Ya tienes cuenta?</div>
         <button class="btn-out" onclick="modoLogin='login';loginForm()">Iniciar sesión</button>` : `
-        <h3>Iniciar sesión</h3>
-        <p class="nota">Entra con tu nombre y contraseña.</p>
+        <h3>Entrar como ${rolSel === 'Personal' ? 'Docente / Mantenimiento' : rolSel}</h3>
+        <p class="nota">${rolSel === 'Alumno' ? 'Entra con tu nombre y contraseña.' : 'Este acceso lo asigna la administradora desde “Accesos”.'}</p>
         <div class="campo"><input id="lNom" placeholder=" " autocomplete="username" onkeydown="if(event.key==='Enter')run(entrar)"><span>NOMBRE DE USUARIO</span></div>
         <div class="campo"><input id="lPass" type="password" placeholder=" " autocomplete="current-password" onkeydown="if(event.key==='Enter')run(entrar)"><span>CONTRASEÑA</span></div>
         <button class="btn-ig" onclick="run(entrar)">Entrar</button>
-        <div class="sep">────  o  ────</div>
-        <button class="btn-out" onclick="modoLogin='registro';loginForm()">Crear cuenta</button>`;
+        ${rolSel === 'Alumno' ? `<div class="sep">────  o  ────</div><button class="btn-out" onclick="modoLogin='registro';loginForm()">Crear cuenta</button>` : ''}`);
     }
     async function iniciar(u) { user = u; token = u.token; try { localStorage.setItem('simcra_token', token); } catch (e) {} await ir(primera()); }
-    async function entrar() { await iniciar(await api('POST', 'login', { nombre: $('#lNom').value, pass: $('#lPass').value })); }
+    async function entrar() { await iniciar(await api('POST', 'login', { nombre: $('#lNom').value, pass: $('#lPass').value, rol: rolSel })); }
     async function registrar2() { await iniciar(await api('POST', 'registro', { nombre: $('#rNom').value, grado: $('#rGra').value, grupo: $('#rGru').value, pass: $('#rPass').value })); }
 
     function render() {
       charts.forEach(c => c.destroy()); charts = []; img = null;
-      ({ inicio, registrar, fugas, graficas, mantenimiento, accesos })[tab]();
+      ({ inicio, registrar, fugas, graficas, abastecimiento, mantenimiento, accesos })[tab]();
     }
 
-    // ================= CISTERNAS CON CARITA =================
-    const ojo = (cx, dx, dy, ry = 13) => `<g><ellipse cx="${cx}" cy="-8" rx="12.5" ry="${ry}" fill="url(#gOjo)" stroke="#1b2a33" stroke-opacity=".45" stroke-width="1.2"/><circle cx="${cx + dx}" cy="${-8 + dy}" r="7.6" fill="url(#gIris)"/><circle cx="${cx + dx}" cy="${-8 + dy}" r="3.7" fill="#04080b"/><circle cx="${cx + dx - 2.6}" cy="${-8 + dy - 3}" r="2.3" fill="#fff"/><circle cx="${cx + dx + 2.6}" cy="${-8 + dy + 2.6}" r="1.1" fill="#fff" opacity=".8"/></g>`;
-    const ceja = d => `<path d="${d}" stroke="#16222a" stroke-width="3.6" fill="none" stroke-linecap="round"/>`;
-    const gotaSudor = (x, y) => `<path d="M${x},${y} q-6,10 0,14 q6,-4 0,-14z" fill="#8fdcff" stroke="#fff" stroke-opacity=".7" stroke-width=".8"/>`;
-    function cara(k) {
-      if (k === 'feliz') return `<g class="ojos">${ojo(-24, 0, 1)}${ojo(24, 0, 1)}</g>
-        ${ceja('M-37,-27 Q-24,-36 -11,-28')}${ceja('M11,-28 Q24,-36 37,-27')}
-        <path d="M-37,-9 Q-24,-23 -11,-9" stroke="#0f1d25" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".7"/><path d="M11,-9 Q24,-23 37,-9" stroke="#0f1d25" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".7"/>
-        <ellipse cx="-36" cy="14" rx="11" ry="6.5" fill="url(#gMejilla)"/><ellipse cx="36" cy="14" rx="11" ry="6.5" fill="url(#gMejilla)"/>
-        <g class="boca"><path d="M-22,12 Q0,44 22,12 Q0,20 -22,12Z" fill="url(#gBoca)"/>
-          <g clip-path="url(#clipBoca)"><path d="M-24,10 H24 V19 Q0,25 -24,19Z" fill="#fbfbf8"/><ellipse cx="0" cy="29" rx="12" ry="6.5" fill="#e5677b"/></g>
-          <path d="M-22,12 Q0,44 22,12 Q0,20 -22,12Z" fill="none" stroke="url(#gLabio)" stroke-width="3" stroke-linejoin="round"/></g>`;
-      if (k === 'dudosa') return `<g class="ojos">${ojo(-24, 5, -3, 12)}${ojo(24, 5, -3, 12)}</g>
-        ${ceja('M-38,-33 Q-25,-42 -11,-31')}${ceja('M11,-22 Q24,-27 38,-21')}
-        <path d="M-14,24 Q-1,18 12,26" stroke="url(#gLabio)" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M-14,24 Q-1,18 12,26" stroke="#5a1f2b" stroke-width="1.2" fill="none" opacity=".6"/>
-        ${gotaSudor(46, -26)}`;
-      return `<g class="ojos">${ojo(-24, 0, 4, 13)}${ojo(24, 0, 4, 13)}</g>
-        <rect x="-40" y="-24" width="32" height="15" fill="#27495a" clip-path="url(#clipOjoI)"/><rect x="8" y="-24" width="32" height="15" fill="#27495a" clip-path="url(#clipOjoD)"/>
-        <path d="M-37,-9 Q-24,-5 -11,-9" stroke="#0a151c" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M11,-9 Q24,-5 37,-9" stroke="#0a151c" stroke-width="2.8" fill="none" stroke-linecap="round"/>
-        <path d="M-36,6 Q-24,14 -12,6" stroke="#4a3c86" stroke-opacity=".6" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M12,6 Q24,14 36,6" stroke="#4a3c86" stroke-opacity=".6" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-        ${ceja('M-38,-20 Q-26,-27 -12,-35')}${ceja('M12,-35 Q26,-27 38,-20')}
-        <g class="boca"><ellipse cx="0" cy="27" rx="8" ry="10" fill="url(#gBoca)" stroke="url(#gLabio)" stroke-width="3"/><ellipse cx="0" cy="32" rx="5" ry="4" fill="#e5677b"/></g>
-        ${gotaSudor(46, -26)}`;
-    }
+    // ================= CISTERNAS (cilindros) =================
     const carita = p => p >= 70 ? 'feliz' : p > 20 ? 'dudosa' : 'cansada';
+    // Carita tierna de la gota
+    const caraTierna = `<g class="ojos"><ellipse cx="-21" cy="-8" rx="9.5" ry="12" fill="#17294d"/><circle cx="-24" cy="-13" r="4.2" fill="#fff"/><circle cx="-18" cy="-3" r="2" fill="#fff"/>
+      <ellipse cx="21" cy="-8" rx="9.5" ry="12" fill="#17294d"/><circle cx="18" cy="-13" r="4.2" fill="#fff"/><circle cx="24" cy="-3" r="2" fill="#fff"/></g>
+      <ellipse cx="-38" cy="9" rx="9" ry="5.5" fill="#ff7f9c" opacity=".65"/><ellipse cx="38" cy="9" rx="9" ry="5.5" fill="#ff7f9c" opacity=".65"/>
+      <g class="boca"><path d="M-8,7 Q0,22 8,7Z" fill="#c23a5c"/><path d="M-4,13 Q0,18 4,13Q0,11 -4,13Z" fill="#ff9db4"/></g>`;
 
     function tanque(c) {
       const p = Math.max(0, Math.min(100, Math.round(c.actual / c.cap * 100)));
       const cl = p >= 100 ? 'llena' : p <= 20 ? 'baja' : p <= 40 ? 'media' : '';
-      const H = 172, to = ((100 - p) / 100 * H).toFixed(1), from = ((100 - (PREV[c.id] ?? p)) / 100 * H).toFixed(1); PREV[c.id] = p;
+      const H = 156, to = ((100 - p) / 100 * H).toFixed(1), from = ((100 - (PREV[c.id] ?? p)) / 100 * H).toFixed(1); PREV[c.id] = p;
       const grad = cl === 'baja' ? 'gAguaRoja' : cl === 'media' ? 'gAguaAmbar' : 'gAgua';
-      const ola = 'M-100,62 q25,-7 50,0 t50,0 t50,0 t50,0 t50,0 t50,0 t50,0 t50,0 V280 H-100Z';
+      const ola = 'M-100,60 q25,-7 50,0 t50,0 t50,0 t50,0 t50,0 t50,0 t50,0 t50,0 V280 H-100Z';
       const txt = cl === 'llena' ? '● Llena' : cl === 'baja' ? '▲ Nivel bajo: pedir agua' : cl === 'media' ? '● Bajando, atención' : '● Nivel bueno';
+      const gh = Math.round(p / 100 * 140);
       return `<div class="cist ${cl}" id="cist${c.id}">
-        <svg viewBox="0 0 200 262" role="img" aria-label="${esc(c.nombre)} al ${p}%">
-          <ellipse cx="100" cy="248" rx="76" ry="9" fill="#000" opacity=".4"/>
-          <path d="M30,56 V222 Q30,242 100,242 Q170,242 170,222 V56Z" fill="url(#gVidrio)" stroke="#52697b" stroke-width="3"/>
+        <svg viewBox="0 0 210 250" role="img" aria-label="${esc(c.nombre)} al ${p}%">
+          <ellipse cx="100" cy="238" rx="84" ry="8" fill="#000" opacity=".4"/>
+          <rect x="44" y="204" width="14" height="30" rx="3" fill="#5b4a50"/><rect x="142" y="204" width="14" height="30" rx="3" fill="#5b4a50"/>
+          <path d="M30,56 V196 Q30,214 100,214 Q170,214 170,196 V56Z" fill="url(#gCilindro)" stroke="#9a7f86" stroke-width="2.5"/>
           <g clip-path="url(#clipCuerpo)">
             <g class="agua" style="--from:${from}px;--to:${to}px;transform:translateY(${to}px)">
               <g class="ola2"><path d="${ola}" fill="url(#${grad})" opacity=".5" transform="translate(-40 -2)"/></g>
               <g class="ola"><path d="${ola}" fill="url(#${grad})"/></g>
             </g>
-            <path d="M36,100 H164 M36,150 H164 M36,200 H164" stroke="#fff" stroke-opacity=".07" stroke-width="2"/>
-            <line x1="36" y1="199.6" x2="164" y2="199.6" stroke="#ff5f6d" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="5 4"/>
           </g>
-          <rect x="42" y="68" width="9" height="150" rx="4.5" fill="#fff" opacity=".12"/>
-          <ellipse cx="100" cy="52" rx="72" ry="13" fill="url(#gTapa)" stroke="#52697b" stroke-width="2.5"/>
-          <ellipse cx="100" cy="46" rx="18" ry="5.5" fill="#2a3d4c" stroke="#52697b" stroke-width="1.5"/>
-          <g transform="translate(100 136) scale(.95)">${cara(carita(p))}</g>
+          <path d="M30,92 Q100,106 170,92 M30,134 Q100,148 170,134 M30,176 Q100,190 170,176" stroke="#c9b3b8" stroke-width="5" fill="none" opacity=".75"/>
+          <rect x="40" y="66" width="8" height="130" rx="4" fill="#fff" opacity=".14"/>
+          <ellipse cx="100" cy="56" rx="70" ry="13" fill="url(#gTapa)" stroke="#9a7f86" stroke-width="2.5"/>
+          <ellipse cx="100" cy="55" rx="24" ry="6" fill="#3a2a30" stroke="#c9b3b8" stroke-width="1.5"/>
+          <rect x="6" y="76" width="26" height="9" rx="2" fill="#8a7378"/><circle cx="10" cy="80.5" r="6" fill="#d9253a" stroke="#fff" stroke-opacity=".5"/>
+          <rect x="176" y="60" width="11" height="144" rx="5.5" fill="#1a0b10" stroke="#9a7f86"/>
+          <rect x="178.5" y="${202 - gh}" width="6" height="${gh}" rx="3" fill="url(#${grad})"/>
+          <text x="100" y="146" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="800" font-size="30" fill="#fff" stroke="#000" stroke-opacity=".35" stroke-width="3" paint-order="stroke">${p}%</text>
         </svg>
-        <div class="cist-info"><b>${esc(c.nombre)}</b><div class="pct">${p}%</div><div class="lts">${c.actual.toLocaleString()} <span>/ ${c.cap.toLocaleString()} L</span></div><div class="estado">${txt}</div></div>
+        <div class="cist-info"><b>${esc(c.nombre)}</b><div class="lts">${c.actual.toLocaleString()} <span>/ ${c.cap.toLocaleString()} L</span></div><div class="estado">${txt}</div></div>
       </div>`;
     }
-    function alertasCist() {
+        function alertasCist() {
       return db.cisternas.map(c => {
         const p = Math.round(c.actual / c.cap * 100);
         if (p >= 100) return `<div class="aviso ok">${esc(c.nombre)} está llena (${c.cap.toLocaleString()} L).</div>`;
@@ -248,23 +241,38 @@
     }
 
     // ---- Inicio ----
+    const PERMS = {
+      Alumno: { si: ['Crear su cuenta e iniciar sesión', 'Reportar fugas con foto y urgencia', 'Ver el estado de los reportes', 'Leer los consejos de la gota'], no: ['Ver o cambiar niveles de cisternas', 'Ver gráficas y mantenimiento', 'Dar permisos'] },
+      Docente: { si: ['Ver Inicio y Gráficas (solo ver)', 'Reportar fugas', 'Ver el estado de los reportes'], no: ['Registrar niveles o consumo', 'Cambiar el estado de fugas', 'Dar permisos'] },
+      Directivo: { si: ['Ver Inicio, Gráficas, Mantenimiento y Abasto (solo ver)', 'Reportar fugas', 'Ver el estado de los reportes'], no: ['Registrar niveles o consumo', 'Cambiar el estado de fugas', 'Dar permisos'] },
+      Mantenimiento: { si: ['Registrar niveles de cisterna y consumo del día', 'Registrar mantenimientos, pipas y costos', 'Cambiar el estado de las fugas (Atendida)', 'Ver Gráficas'], no: ['Dar permisos'] },
+      Administrador: { si: ['Todo lo de Mantenimiento', 'Convertir a una cuenta en Alumno, Docente, Directivo, Mantenimiento o Administrador (Accesos)', 'Ver todas las cuentas'], no: [] }
+    };
+    const permisosCard = r => ventana('inicio / que_puedes_hacer', `<p class="sub">Con tu permiso de <b>${r}</b>:</p><ul class="perm">${PERMS[r].si.map(x => `<li class="si">✔ ${x}</li>`).join('')}${PERMS[r].no.map(x => `<li class="no">✖ ${x}</li>`).join('')}</ul>`);
     function porDia() { const d = {}; db.consumos.forEach(c => d[c.fecha] = (d[c.fecha] || 0) + c.litros); return d; }
     function inicio() {
+      if (!VEN.includes(user.rol)) {
+        const mias = db.fugas.filter(f => f.autor === user.nombre), at = mias.filter(f => f.estado === 'Atendida').length;
+        $('#view').innerHTML = `${ventana('inicio / bienvenida', `<h2>¡Hola, ${esc(user.nombre.split(' ')[0])}!</h2><p class="sub">Entre todos cuidamos el agua del CBTis. Si ves una fuga, repórtala.</p>
+          <div class="grid"><div class="kpi"><small>MIS REPORTES</small><b>${mias.length}</b><small>${at} atendido(s)</small></div></div>
+          <button class="btn" onclick="run(()=>ir('fugas'))">Reportar una fuga</button>`)}${permisosCard(user.rol)}`;
+        return;
+      }
       const cap = db.cisternas.reduce((s, c) => s + c.cap, 0), niv = db.cisternas.reduce((s, c) => s + c.actual, 0);
       const pct = cap ? Math.round((niv / cap) * 100) : 0;
       const pd = porDia(), fd = Object.keys(pd).sort(); const ult = fd.length ? pd[fd.at(-1)] : 0;
       const prom = fd.length ? Math.round(fd.reduce((s, x) => s + pd[x], 0) / fd.length) : 0;
       const pend = db.fugas.filter(f => f.estado !== 'Atendida').length;
-      const av = alertasCist();
       $('#view').innerHTML = `
         <div class="grid">
-          <div class="kpi" style="--c:#38bdf8"><small>AGUA TOTAL</small><b>${pct}%</b><small>${niv.toLocaleString()} / ${cap.toLocaleString()} L</small></div>
-          <div class="kpi" style="--c:#2dd4bf"><small>ÚLTIMO CONSUMO</small><b>${ult.toLocaleString()} L</b><small>Promedio: ${prom.toLocaleString()} L/día</small></div>
+          <div class="kpi" style="--c:#4fc3f7"><small>AGUA TOTAL</small><b>${pct}%</b><small>${niv.toLocaleString()} / ${cap.toLocaleString()} L</small></div>
+          <div class="kpi" style="--c:#ff8a97"><small>ÚLTIMO CONSUMO</small><b>${ult.toLocaleString()} L</b><small>Promedio: ${prom.toLocaleString()} L/día</small></div>
           <div class="kpi" style="--c:${pend ? '#f5b94a' : '#3ddc97'}"><small>FUGAS PENDIENTES</small><b>${pend}</b><small>${pend ? 'Por atender' : 'Sin pendientes'}</small></div>
         </div>
         ${ventana('inicio / cisternas', `<p class="sub">Capacidad total de ${cap.toLocaleString()} litros en ${db.cisternas.length} cisternas.</p>
-          <div class="cists">${db.cisternas.map(tanque).join('')}</div>${av}
-          ${pend ? `<div class="aviso warn">Hay ${pend} fuga(s) sin atender.</div>` : ''}`)}`;
+          <div class="cists">${db.cisternas.map(tanque).join('')}</div>${alertasCist()}
+          ${pend ? `<div class="aviso warn">Hay ${pend} fuga(s) sin atender.</div>` : ''}`)}
+        ${permisosCard(user.rol)}`;
     }
 
     // ---- Registrar: formularios a la izquierda, cisternas en vivo a la derecha ----
@@ -356,7 +364,8 @@
           ${imgInput}
           <button class="btn" onclick="run(addFuga)">Enviar reporte</button>`)}
         <div class="feed">
-          ${db.fugas.map(f => `<div class="card"><div class="bar"><i></i><i></i><i></i><span>${esc(f.folio)}</span></div><div class="in">
+          ${db.fugas.map(f => `<div class="card"><div class="bar"><i></i><i></i><i></i><span>${esc(f.folio)}</span></div><div class="in ${f.estado === 'Atendida' ? 'hecha' : ''}">
+            ${f.estado === 'Atendida' ? `<div class="sello"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg><div><b>ATENDIDA</b><small>${f.fechaAtencion ? 'el ' + f.fechaAtencion : ''}</small></div></div>` : ''}
             <div class="quien">${avatar(autor(f.autor))}<b>${esc(f.autor)}</b><small>${f.fecha} ${esc(f.hora || '')}</small></div>
             <p class="texto"><b>${esc(f.folio)}</b> · ${esc(f.lugar)}${f.tipo ? ' · ' + esc(f.tipo) : ''}<br>${esc(f.detalle)}</p>
             <p><span class="tag ${esc(f.urgencia)}">Urgencia ${esc(f.urgencia)}</span> ${f.fechaAtencion ? `<small>Atendida el ${f.fechaAtencion} (${diasAt(f)} día(s))</small>` : ''}</p>
@@ -373,17 +382,60 @@
     async function estado(id, e) { await api('PATCH', 'fugas/' + id, { estado: e }); await ir('fugas'); }
 
     // ---- Gráficas ----
+    let rango = 7;
     function graficas() {
+      const pd = porDia(), todos = Object.keys(pd).sort(), fd = todos.slice(-rango), vals = fd.map(f => pd[f]);
+      const tot = vals.reduce((s, x) => s + x, 0), prom = vals.length ? Math.round(tot / vals.length) : 0, mx = vals.length ? Math.max(...vals) : 0;
+      const dMax = vals.length ? fd[vals.indexOf(mx)] : '-';
+      const conta = typeof Chart !== 'undefined';
       $('#view').innerHTML = `
-        ${ventana('graficas / consumo_diario', `<p class="sub">Una línea que baja indica ahorro.</p><canvas id="cCons"></canvas>`)}
-        ${ventana('graficas / cisternas', `<div class="duo"><canvas id="cCis"></canvas><div><div class="cists">${db.cisternas.map(tanque).join('')}</div></div></div>`)}`;
-      const eje = { ticks: { color: '#7d8ea6', font: { size: 12 } }, grid: { color: 'rgba(255,255,255,.06)' } };
-      const base = { responsive: true, plugins: { legend: { display: false } }, scales: { x: eje, y: { beginAtZero: true, ...eje } } };
-      const pd = porDia(), fd = Object.keys(pd).sort().slice(-30);
-      charts.push(
-        new Chart($('#cCons'), { type: 'line', data: { labels: fd.map(f => f.slice(5)), datasets: [{ data: fd.map(f => pd[f]), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,.16)', tension: .3, fill: true }] }, options: base }),
-        new Chart($('#cCis'), { type: 'bar', data: { labels: db.cisternas.map(c => c.nombre), datasets: [{ borderRadius: 6, data: db.cisternas.map(c => c.actual), backgroundColor: db.cisternas.map(c => { const p = c.actual / c.cap; return p <= .2 ? '#ff5f6d' : p <= .4 ? '#f5b94a' : '#38bdf8'; }) }] }, options: base }));
+        ${ventana('graficas / consumo_diario', `
+          <div class="fila rangos">${[7, 15, 30].map(n => `<button class="btn ${rango === n ? '' : 'btn-sec'}" onclick="rango=${n};graficas()">Últimos ${n} días</button>`).join('')}</div>
+          ${vals.length ? `<div class="grid mini"><div class="kpi"><small>TOTAL</small><b>${tot.toLocaleString()} L</b></div><div class="kpi"><small>PROMEDIO POR DÍA</small><b>${prom.toLocaleString()} L</b></div><div class="kpi"><small>DÍA DE MÁS GASTO</small><b>${mx.toLocaleString()} L</b><small>${dMax}</small></div></div>
+          ${conta ? '<div class="chartbox"><canvas id="cCons"></canvas></div>' : '<div class="aviso warn">No cargó la librería de gráficas (necesita internet). Recarga la página.</div>'}`
+            : `<div class="vacio">Todavía no hay consumos guardados.<br>Se llenará cuando Mantenimiento o la administradora guarden el <b>consumo del día</b> en Registrar.</div>`}`)}
+        ${ventana('graficas / como_se_lee', `<ul class="perm"><li>Cada <b>barra</b> es el total de litros que se gastaron ese día. Si se guardan varios consumos el mismo día, se suman.</li>
+          <li>El consumo del día sale de las lecturas que se capturan en <b>Registrar → Consumo del día</b>: la diferencia entre lectura inicial y final.</li>
+          <li>La <b>línea punteada</b> es el promedio del periodo. Barras por encima de la línea = día de gasto alto; por debajo = día de ahorro.</li>
+          <li>Los botones de arriba cambian cuántos días se muestran. Los días sin registro no aparecen.</li></ul>`)}
+        ${ventana('graficas / cisternas', `${db.cisternas.length ? '<div class="chartbox"><canvas id="cCis"></canvas></div>' : ''}
+          <p class="sub">Barra clara = capacidad de la cisterna. Barra de color = litros que tiene ahora (se pone ámbar bajo 40% y roja bajo 20%). Pasa el dedo o el mouse por una barra para ver el porcentaje.</p>`)}`;
+      if (!conta) return;
+      const eje = { ticks: { color: '#d9b3b8', font: { size: 12 } }, grid: { color: 'rgba(255,255,255,.08)' } };
+      const base = { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#f3d9dc' } } }, scales: { x: eje, y: { beginAtZero: true, ...eje } } };
+      if (vals.length) charts.push(new Chart($('#cCons'), { data: { labels: fd.map(f => f.slice(5)), datasets: [
+        { type: 'bar', label: 'Litros del día', data: vals, backgroundColor: vals.map(v => v > prom ? '#ff5a6e' : '#4fc3f7'), borderRadius: 6 },
+        { type: 'line', label: 'Promedio', data: fd.map(() => prom), borderColor: '#fff', borderDash: [6, 5], pointRadius: 0, borderWidth: 2 }] }, options: base }));
+      if (db.cisternas.length) charts.push(new Chart($('#cCis'), { type: 'bar', data: { labels: db.cisternas.map(c => c.nombre), datasets: [
+        { label: 'Capacidad', data: db.cisternas.map(c => c.cap), backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 6 },
+        { label: 'Litros ahora', data: db.cisternas.map(c => c.actual), borderRadius: 6, backgroundColor: db.cisternas.map(c => { const p = c.actual / c.cap; return p <= .2 ? '#ff3b4f' : p <= .4 ? '#f5b94a' : '#4fc3f7'; }) }] },
+        options: { ...base, plugins: { ...base.plugins, tooltip: { callbacks: { afterLabel: i => i.datasetIndex ? Math.round(i.raw / db.cisternas[i.dataIndex].cap * 100) + '% de su capacidad' : '' } } } } }));
     }
+
+    // ---- Abastecimiento (pipas, costos y suministro del ayuntamiento) ----
+    function abastecimiento() {
+      const a = db.abastecimientos, edita = OPER.includes(user.rol), pipas = a.filter(x => x.tipo === 'Pipa');
+      const ay = a.filter(x => x.tipo === 'Ayuntamiento').map(x => x.fecha).sort(), dif = (x, y) => Math.round((new Date(y) - new Date(x)) / 864e5);
+      const desde = ay.length ? dif(ay.at(-1), hoy()) : null, gaps = ay.slice(1).map((f, i) => dif(ay[i], f)), medio = gaps.length ? Math.round(gaps.reduce((s, x) => s + x, 0) / gaps.length) : null;
+      $('#view').innerHTML = `<div class="grid">
+          <div class="kpi" style="--c:#4fc3f7"><small>PIPAS</small><b>${pipas.length}</b><small>${pipas.reduce((s, x) => s + x.litros, 0).toLocaleString()} L</small></div>
+          <div class="kpi" style="--c:#f5b94a"><small>COSTO DE ABASTECIMIENTO</small><b>${money(a.reduce((s, x) => s + x.costo, 0))}</b></div>
+          <div class="kpi" style="--c:#ff8a97"><small>DÍAS DESDE EL AYUNTAMIENTO</small><b>${desde === null ? '-' : desde}</b><small>${medio === null ? 'Aún sin dato de intervalo' : 'Cada ' + medio + ' día(s) en promedio'}</small></div></div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+        ${edita ? ventana('abasto / registrar', `
+          <label>Tipo</label><select id="aTip"><option>Pipa</option><option>Ayuntamiento</option></select>
+          <label>Fecha</label><input id="aFec" type="date" value="${hoy()}">
+          <label>Litros recibidos</label><input id="aLit" type="number" min="0">
+          <label>Costo ($ MXN) <span class="opc">(0 si no tuvo costo)</span></label><input id="aCos" type="number" min="0" value="0">
+          <label>Observaciones <span class="opc">(opcional)</span></label><input id="aObs" maxlength="200">
+          <button class="btn" onclick="run(addAbasto)">Guardar</button>`) : ''}
+        ${ventana('abasto / historial', a.length ? `<table><tr><th>Fecha</th><th>Tipo</th><th>Litros</th><th>Costo</th>${edita ? '<th></th>' : ''}</tr>${a.slice().reverse().map(x => `<tr><td>${x.fecha}</td><td>${x.tipo}</td><td>${x.litros.toLocaleString()}</td><td>${money(x.costo)}</td>${edita ? `<td><button class="x" onclick="run(()=>delAbasto('${x.id}'))">✕</button></td>` : ''}</tr>`).join('')}</table>` : '<p class="sub">Sin registros.</p>')}</div>`;
+    }
+    async function addAbasto() {
+      const litros = Number($('#aLit').value); if (!(litros > 0)) return aviso('Escribe los litros.', 'warn');
+      await api('POST', 'abastecimientos', { tipo: $('#aTip').value, fecha: $('#aFec').value || hoy(), litros, costo: Number($('#aCos').value) || 0, obs: $('#aObs').value.trim() }); aviso('Guardado.', 'ok'); await ir('abastecimiento');
+    }
+    async function delAbasto(id) { await api('DELETE', 'abastecimientos/' + id); await ir('abastecimiento'); }
 
     // ---- Mantenimiento ----
     function mantenimiento() {
@@ -406,13 +458,7 @@
     }
 
     // ---- Accesos (solo Administrador): aquí das permisos a los estudiantes registrados ----
-    const PERMISOS = [
-      ['Alumno', 'Reportar fugas y ver su estado.'],
-      ['Docente', 'Inicio y Gráficas (solo ver) y reportar fugas.'],
-      ['Directivo', 'Inicio, Gráficas y Mantenimiento (solo ver) y reportar fugas.'],
-      ['Mantenimiento', 'Inicio, Registrar (niveles y consumo), Gráficas, Mantenimiento y cambiar el estado de las fugas.'],
-      ['Administrador', 'Todo lo anterior y Accesos (dar permisos a las cuentas).']
-    ];
+    const PERMISOS = TODOS.map(r => [r, PERMS[r].si.join(' · ')]);
     function accesos() {
       $('#view').innerHTML = `
         ${ventana('accesos / cuentas', `
@@ -440,7 +486,7 @@
       <path d="M100,8 C100,8 24,100 24,166 A76,76 0 0 0 176,166 C176,100 100,8 100,8 Z" fill="url(#gGotaFondo)"/>
       <path d="M52,150 C48,126 58,106 74,84" stroke="#fff" stroke-opacity=".7" stroke-width="9" fill="none" stroke-linecap="round"/>
       <circle cx="58" cy="176" r="5" fill="#fff" opacity=".55"/><ellipse cx="146" cy="214" rx="14" ry="5" fill="#bff6ff" opacity=".35" transform="rotate(-25 146 214)"/>
-      <g transform="translate(100 158) scale(1.02)">${cara('feliz')}</g></svg>`;
+      <g transform="translate(100 150) scale(1.1)">${caraTierna}</g></svg>`;
     const TIPS = [
       ['Fugas', 'Una llave que gotea sin parar puede desperdiciar decenas de litros al día. Si ves una, repórtala en la pestaña Fugas.'],
       ['Ciclo del agua', 'El agua se evapora, forma nubes, llueve y vuelve a empezar. Pero el agua limpia que desperdiciamos tarda mucho en volver a estar disponible.'],
@@ -487,6 +533,29 @@
 
     // ---- Avisos ----
     function aviso(m, t) { const e = document.createElement('div'); e.className = 't ' + (t || ''); e.textContent = m; $('#toast').append(e); setTimeout(() => e.remove(), t === 'bad' || t === 'warn' ? 5000 : 3000); }
+
+    // ---- Burbujas, cursor y gotita movible ----
+    (function () {
+      const f = $('#fondo');
+      for (let i = 0; i < 26; i++) { const b = document.createElement('i'), s = 10 + Math.random() * 46; b.style.cssText = `left:${Math.random() * 100}%;width:${s}px;height:${s}px;animation-duration:${9 + Math.random() * 14}s;animation-delay:${-Math.random() * 20}s;--dx:${(Math.random() * 80 - 40).toFixed(0)}px`; f.append(b); }
+      const cur = $('#cur');
+      if (matchMedia('(pointer:fine)').matches) {
+        let x = -50, y = -50, cx = x, cy = y;
+        addEventListener('mousemove', e => { x = e.clientX; y = e.clientY; cur.style.opacity = 1; cur.classList.toggle('grande', !!e.target.closest('button,a,select,input,label,#gotaMov,#gota svg')); });
+        document.addEventListener('mouseleave', () => cur.style.opacity = 0);
+        (function loop() { cx += (x - cx) * .2; cy += (y - cy) * .2; cur.style.transform = `translate(${cx}px,${cy}px)`; requestAnimationFrame(loop); })();
+      }
+      const g = $('#gotaMov'); let movida = false, dx = 0, dy = 0;
+      g.innerHTML = `<svg viewBox="0 0 200 262"><path d="M100,8 C100,8 24,100 24,166 A76,76 0 0 0 176,166 C176,100 100,8 100,8 Z" fill="url(#gGota)" stroke="#d9f4ff" stroke-opacity=".6" stroke-width="3"/><path d="M52,150 C48,126 58,106 74,84" stroke="#fff" stroke-opacity=".7" stroke-width="9" fill="none" stroke-linecap="round"/><g transform="translate(100 156) scale(1.1)">${caraTierna}</g></svg>`;
+      const poner = () => { if (movida) return; const s = document.querySelector('.stage').getBoundingClientRect(); g.style.left = (s.right - 40) + 'px'; g.style.top = (s.top - 22) + 'px'; };
+      g.addEventListener('pointerdown', e => { g.setPointerCapture(e.pointerId); movida = true; g.classList.add('agarrada'); dx = e.clientX - g.offsetLeft; dy = e.clientY - g.offsetTop; });
+      g.addEventListener('pointermove', e => { if (!g.classList.contains('agarrada')) return; g.style.left = Math.max(0, Math.min(innerWidth - g.offsetWidth, e.clientX - dx)) + 'px'; g.style.top = Math.max(0, Math.min(innerHeight - g.offsetHeight, e.clientY - dy)) + 'px'; });
+      const suelta = () => g.classList.remove('agarrada');
+      g.addEventListener('pointerup', suelta); g.addEventListener('pointercancel', suelta);
+      g.addEventListener('dblclick', () => { movida = false; poner(); });
+      addEventListener('resize', poner); setTimeout(poner, 50); setTimeout(poner, 600);
+      window.mostrarGotaMov = v => { g.style.display = v ? 'block' : 'none'; if (v) poner(); };
+    })();
 
     // ---- Arranque ----
     (async () => {
