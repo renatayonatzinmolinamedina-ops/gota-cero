@@ -3,20 +3,12 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 
 const PORT = process.env.PORT || 3000;
 const FILE = path.join(__dirname, 'simcra.json');
-// Claves para crear cuentas del personal (cámbialas con variables de entorno)
-const CLAVES = {
-  Administrador: process.env.CLAVE_ADMIN || '4321',
-  Directivo: process.env.CLAVE_DIRECTIVO || '5432',
-  Mantenimiento: process.env.CLAVE_MANTTO || '6543',
-  Docente: process.env.CLAVE_DOCENTE || '7654'
-};
 const ROLES = ['Alumno', 'Docente', 'Directivo', 'Administrador', 'Mantenimiento'];
-const TODOS = ROLES, STAFF = ['Administrador', 'Directivo', 'Mantenimiento'];
-const OPER = ['Administrador', 'Mantenimiento'], DIR = ['Administrador', 'Directivo'], VEN = ['Administrador', 'Directivo', 'Mantenimiento', 'Docente'];
-// Qué pestañas puede ver cada rol
+const OPER = ['Administrador', 'Mantenimiento'], VEN = ['Administrador', 'Directivo', 'Mantenimiento', 'Docente'];
+// Qué pestañas puede ver cada rol. Toda cuenta nueva es Alumno; el Administrador cambia el rol en "Accesos".
 const TABS = {
-  inicio: VEN, registrar: OPER, fugas: TODOS, graficas: VEN,
-  reportes: DIR, mantenimiento: STAFF, ahorro: TODOS, alumnos: DIR, bitacora: ['Administrador'], perfil: TODOS
+  inicio: VEN, registrar: OPER, fugas: ROLES, graficas: VEN,
+  mantenimiento: ['Administrador', 'Directivo', 'Mantenimiento'], accesos: ['Administrador']
 };
 
 const hoy = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -106,22 +98,12 @@ async function cargarDb() {
   if (!db) { db = dbInicial(); guardar(); }
 }
 
-// Bitácora de operaciones importantes (fecha, usuario y acción)
-const bit = (u, accion) => { db.bitacora.push({ fecha: new Date().toISOString(), usuario: u.nombre, rol: u.rol, accion }); if (db.bitacora.length > 2000) db.bitacora.shift(); };
-// Línea base: consumo promedio diario de los primeros 30 días con registro
-function lineaBase() {
-  const dias = {}; db.consumos.forEach(c => dias[c.fecha] = (dias[c.fecha] || 0) + c.litros);
-  const f = Object.keys(dias).sort().slice(0, 30); if (!f.length) return null;
-  return { desde: f[0], dias: f.length, prom: Math.round(f.reduce((s, x) => s + dias[x], 0) / f.length) };
-}
-
-
 async function iniciar() {
   await cargarDb();
   ['lecturas', 'metas', 'bitacora', 'mantenimientos', 'consumosGrupo'].forEach(k => { if (!db[k]) db[k] = []; });
   db.consumos.forEach(c => { if (!c.id) c.id = uid(); });
 
-  // Cuentas iniciales (solo si no existen). Cambia la contraseña desde Perfil > Modificar perfil.
+  // Cuentas iniciales (solo si no existen). Son las cuentas que ya existían.
   [['Renata', 'Administrador', 'admin4321', 'Administrador'], ['Valeria', 'Directivo', 'directivo5432', 'Directivo']].forEach(([nombre, rol, pass, viejo]) => {
     const v = db.usuarios.find(u => u.nombre === viejo && u.rol === rol);   // renombra la cuenta inicial anterior
     if (v && !db.usuarios.some(u => u.nombre.toLowerCase() === nombre.toLowerCase())) { v.nombre = nombre; guardar(); return; }
@@ -147,112 +129,86 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': '
 
 function crearToken(u) { u.token = crypto.randomBytes(24).toString('hex'); }
 
-async function api(req, res, partes, q) {
+async function api(req, res, partes) {
   const m = req.method, b = ['POST', 'PATCH', 'DELETE'].includes(m) ? await body(req) : {};
-  const [r, id, sub] = partes;
+  const [r, id] = partes;
   const yo = db.usuarios.find(u => u.token && u.token === req.headers['x-token']);
   const necesita = (...roles) => { if (!yo) { err(res, 401, 'Inicia sesión de nuevo.'); return false; } if (roles.length && !roles.includes(yo.rol)) { err(res, 403, 'No tienes permiso para esto.'); return false; } return true; };
 
-  // ---- Cuenta ----
+  // ---- Cuenta: toda cuenta nueva es de Alumno; el Administrador le da otro permiso en "Accesos" ----
   if (r === 'registro' && m === 'POST') {
-    const nombre = String(b.nombre || '').trim(), pass = String(b.pass || ''), rol = b.rol;
+    const nombre = String(b.nombre || '').trim(), pass = String(b.pass || '');
+    const grado = Number(b.grado), grupo = String(b.grupo || '').toUpperCase();
     if (nombre.length < 3) return err(res, 400, 'Escribe tu nombre completo (mínimo 3 letras).');
     if (pass.length < 4) return err(res, 400, 'La contraseña debe tener al menos 4 caracteres.');
-    if (!ROLES.includes(rol)) return err(res, 400, 'Elige un rol válido.');
+    if (!(grado >= 1 && grado <= 6) || !['A', 'B'].includes(grupo)) return err(res, 400, 'Elige tu grado (1 a 6) y grupo (A o B).');
     if (db.usuarios.some(u => u.nombre.toLowerCase() === nombre.toLowerCase())) return err(res, 400, 'Ese nombre ya está registrado. Inicia sesión.');
-    if (rol !== 'Alumno' && b.clave !== CLAVES[rol]) return err(res, 403, 'La clave del plantel para ' + rol + ' es incorrecta.');
-    let grado = null, grupo = null;
-    if (rol === 'Alumno') {
-      grado = Number(b.grado); grupo = String(b.grupo || '').toUpperCase();
-      if (!(grado >= 1 && grado <= 6) || !['A', 'B'].includes(grupo)) return err(res, 400, 'Elige tu grado (1 a 6) y grupo (A o B).');
-    }
     const salt = crypto.randomBytes(8).toString('hex');
-    const u = { nombre, rol, salt, hash: hash(pass, salt), grado, grupo, correo: String(b.correo || '').trim(), pronombre: String(b.pronombre || '').slice(0, 30), foto: b.foto || null };
-    crearToken(u); db.usuarios.push(u); bit(u, 'Cuenta creada'); guardar();
+    const u = { nombre, rol: 'Alumno', salt, hash: hash(pass, salt), grado, grupo, correo: '', pronombre: '', foto: null };
+    crearToken(u); db.usuarios.push(u); guardar();
     return send(res, 200, { ...publico(u), token: u.token });
   }
   if (r === 'login' && m === 'POST') {
     const u = db.usuarios.find(x => x.nombre.toLowerCase() === String(b.nombre || '').trim().toLowerCase());
-    if (!u) return err(res, 401, 'No existe una cuenta con ese nombre. Toca "Crear cuenta nueva" para registrarte primero.');
+    if (!u) return err(res, 401, 'No existe una cuenta con ese nombre. Toca "Crear cuenta" para registrarte primero.');
     if (hash(b.pass || '', u.salt) !== u.hash) return err(res, 401, 'Contraseña incorrecta.');
-    if (b.rol && b.rol !== u.rol) return err(res, 403, 'Esa cuenta no es de tipo ' + b.rol + '. Elige tu rol correcto.');
     crearToken(u); guardar();
     return send(res, 200, { ...publico(u), token: u.token });
   }
   if (r === 'yo' && m === 'GET') { if (!necesita()) return; return send(res, 200, publico(yo)); }
   if (r === 'logout' && m === 'POST') { if (yo) { delete yo.token; guardar(); } return send(res, 200, { ok: true }); }
-  if (r === 'perfil' && m === 'PATCH') {
-    if (!necesita()) return;
-    const nuevo = String(b.nombre || '').trim();
-    if (nuevo && nuevo.toLowerCase() !== yo.nombre.toLowerCase()) {
-      if (nuevo.length < 3) return err(res, 400, 'El nombre es muy corto.');
-      if (db.usuarios.some(u => u.nombre.toLowerCase() === nuevo.toLowerCase())) return err(res, 400, 'Ese nombre ya está en uso.');
-      const viejo = yo.nombre; yo.nombre = nuevo;
-      db.fugas.forEach(f => { if (f.autor === viejo) f.autor = nuevo; });
-    }
-    if (b.foto) yo.foto = b.foto;
-    if (b.quitarFoto) yo.foto = null;
-    if (typeof b.pronombre === 'string') yo.pronombre = b.pronombre.slice(0, 30);
-    if (typeof b.correo === 'string') yo.correo = b.correo.trim();
-    if (yo.rol === 'Alumno') {
-      if (b.grado) { const g = Number(b.grado); if (g >= 1 && g <= 6) yo.grado = g; }
-      if (b.grupo && ['A', 'B'].includes(String(b.grupo).toUpperCase())) yo.grupo = String(b.grupo).toUpperCase();
-    }
-    if (b.pass) { if (String(b.pass).length < 4) return err(res, 400, 'La contraseña debe tener al menos 4 caracteres.'); yo.salt = crypto.randomBytes(8).toString('hex'); yo.hash = hash(b.pass, yo.salt); }
-    guardar(); return send(res, 200, { ...publico(yo), token: yo.token });
-  }
 
-  // ---- Datos (según rol) ----
+  // ---- Datos (cada rol recibe solo lo que puede ver) ----
   if (r === 'db' && m === 'GET') {
     if (!necesita()) return;
-    const out = { fugas: db.fugas, usuarios: db.usuarios.map(u => ({ nombre: u.nombre, foto: u.foto, rol: u.rol })) };
+    const autores = new Set(db.fugas.map(f => f.autor));
+    const out = { fugas: db.fugas, usuarios: db.usuarios.filter(u => autores.has(u.nombre)).map(u => ({ nombre: u.nombre, foto: u.foto, rol: u.rol })) };
     const ve = t => TABS[t].includes(yo.rol);
-    if (ve('inicio') || ve('reportes')) { out.cisternas = db.cisternas; out.consumos = db.consumos; out.metas = db.metas; out.base = lineaBase(); }
-    if (ve('graficas') || ve('registrar') || ve('reportes')) out.consumosGrupo = db.consumosGrupo;
-    if (ve('mantenimiento') || ve('reportes')) out.mantenimientos = db.mantenimientos;
+    if (ve('inicio') || ve('graficas') || ve('registrar')) { out.cisternas = db.cisternas; out.consumos = db.consumos; }
+    if (ve('mantenimiento')) out.mantenimientos = db.mantenimientos;
     if (ve('registrar')) out.lecturas = db.lecturas.slice(-30).reverse();
-    if (ve('bitacora')) out.bitacora = db.bitacora.slice(-100).reverse();
     return send(res, 200, out);
   }
-  if (r === 'alumnos' && m === 'GET') { if (!necesita(...TABS.alumnos)) return; return send(res, 200, db.usuarios.filter(u => u.rol === 'Alumno').map(publico)); }
 
+  // ---- Accesos: solo el Administrador ve las cuentas y cambia permisos ----
+  if (r === 'usuarios' && m === 'GET') {
+    if (!necesita(...TABS.accesos)) return;
+    return send(res, 200, db.usuarios.map(u => ({ nombre: u.nombre, rol: u.rol, grado: u.grado || null, grupo: u.grupo || null })));
+  }
+  if (r === 'usuarios' && m === 'PATCH') {
+    if (!necesita(...TABS.accesos)) return;
+    const u = db.usuarios.find(x => x.nombre === id); if (!u) return err(res, 404, 'Cuenta no encontrada.');
+    if (!ROLES.includes(b.rol)) return err(res, 400, 'Permiso no válido.');
+    if (u === yo) return err(res, 400, 'No puedes cambiar tu propio permiso.');
+    u.rol = b.rol; guardar();
+    return send(res, 200, { nombre: u.nombre, rol: u.rol });
+  }
+
+  // ---- Cisternas y consumo (Administrador y Mantenimiento) ----
   if (r === 'cisternas' && m === 'PATCH') {
     if (!necesita(...OPER)) return;
     const c = db.cisternas.find(x => x.id == id); if (!c) return err(res, 404, 'No encontrada.');
     const n = Number(b.actual); if (!(n >= 0)) return err(res, 400, 'Nivel inválido.');
     if (n > c.cap || (c.actual >= c.cap && n >= c.cap)) return err(res, 409, c.nombre + ' está llena (' + c.cap.toLocaleString('es-MX') + ' L). No se registró.');
-    c.actual = n; db.lecturas.push({ id: uid(), cisterna: c.id, nombre: c.nombre, fecha: hoy(), nivel: n, usuario: yo.nombre }); bit(yo, 'Nivel de ' + c.nombre + ': ' + n + ' L'); guardar(); return send(res, 200, c);
+    c.actual = n; db.lecturas.push({ id: uid(), cisterna: c.id, nombre: c.nombre, fecha: hoy(), nivel: n, usuario: yo.nombre }); guardar(); return send(res, 200, c);
   }
   if (r === 'consumos' && m === 'POST') {
     if (!necesita(...OPER)) return;
     const l = Number(b.litros); if (!(l >= 0)) return err(res, 400, 'Litros inválidos.');
-    const c = { id: uid(), fecha: b.fecha || hoy(), litros: l, cisterna: Number(b.cisterna) || null, obs: String(b.obs || '').slice(0, 200), usuario: yo.nombre }; db.consumos.push(c); bit(yo, 'Consumo ' + c.fecha + ': ' + l + ' L'); db.consumos.sort((a, z) => a.fecha.localeCompare(z.fecha)); guardar(); return send(res, 200, c);
+    const c = { id: uid(), fecha: b.fecha || hoy(), litros: l, cisterna: Number(b.cisterna) || null, obs: String(b.obs || '').slice(0, 200), usuario: yo.nombre };
+    db.consumos.push(c); db.consumos.sort((a, z) => a.fecha.localeCompare(z.fecha)); guardar(); return send(res, 200, c);
   }
   if (r === 'consumos' && m === 'DELETE') {
     if (!necesita(...OPER)) return;
     const n = db.consumos.length; db.consumos = db.consumos.filter(x => x.id !== id);
     if (db.consumos.length === n) return err(res, 404, 'No encontrado.');
-    bit(yo, 'Consumo eliminado'); guardar(); return send(res, 200, { ok: true });
-  }
-  if (r === 'consumos-grupo' && m === 'DELETE') {
-    if (!necesita(...OPER)) return;
-    const n = db.consumosGrupo.length; db.consumosGrupo = db.consumosGrupo.filter(c => !(c.grado === Number(b.grado) && c.grupo === b.grupo && c.fecha === b.fecha));
-    if (db.consumosGrupo.length === n) return err(res, 404, 'No encontrado.');
-    guardar(); return send(res, 200, { ok: true });
-  }
-  if (r === 'consumos-grupo' && m === 'POST') {
-    if (!necesita(...OPER)) return;
-    const grado = Number(b.grado), grupo = String(b.grupo || '').toUpperCase(), l = Number(b.litros);
-    if (!(grado >= 1 && grado <= 6) || !['A', 'B'].includes(grupo) || !(l >= 0) || !b.fecha) return err(res, 400, 'Revisa grado, grupo, fecha y litros.');
-    const ex = db.consumosGrupo.find(c => c.grado === grado && c.grupo === grupo && c.fecha === b.fecha);
-    if (ex) ex.litros = l; else db.consumosGrupo.push({ grado, grupo, fecha: b.fecha, litros: l });
     guardar(); return send(res, 200, { ok: true });
   }
   if (r === 'mantenimientos' && m === 'POST') {
     if (!necesita(...OPER)) return;
     if (!String(b.actividad || '').trim()) return err(res, 400, 'Escribe la actividad.');
     const x = { id: uid(), fecha: b.fecha || hoy(), actividad: String(b.actividad).trim(), costo: Number(b.costo) || 0, responsable: yo.nombre, idFuga: String(b.idFuga || ''), observaciones: String(b.observaciones || '').slice(0, 200) };
-    db.mantenimientos.push(x); bit(yo, 'Mantenimiento: ' + x.actividad); guardar(); return send(res, 200, x);
+    db.mantenimientos.push(x); guardar(); return send(res, 200, x);
   }
 
   // ---- Fugas: todos reportan; Administrador y Mantenimiento cambian el estado ----
@@ -265,24 +221,8 @@ async function api(req, res, partes, q) {
   if (r === 'fugas' && m === 'PATCH') {
     if (!necesita(...OPER)) return;
     const f = db.fugas.find(x => x.id === id); if (!f) return err(res, 404, 'No encontrada.');
-    if (['Pendiente', 'En proceso', 'Atendida'].includes(b.estado)) { f.estado = b.estado; f.fechaAtencion = b.estado === 'Atendida' ? hoy() : null; bit(yo, 'Fuga ' + f.folio + ' → ' + b.estado); }
+    if (['Pendiente', 'En proceso', 'Atendida'].includes(b.estado)) { f.estado = b.estado; f.fechaAtencion = b.estado === 'Atendida' ? hoy() : null; }
     guardar(); return send(res, 200, f);
-  }
-
-  // ---- Metas de reducción (sobre la línea base) y respaldo ----
-  if (r === 'metas' && m === 'POST') {
-    if (!necesita('Administrador')) return;
-    const p = Number(b.porcentaje), per = String(b.periodo || ''), lb = lineaBase();
-    if (!/^\d{4}-\d{2}$/.test(per) || !(p > 0 && p <= 100)) return err(res, 400, 'Revisa el mes y el porcentaje (1 a 100).');
-    if (!lb) return err(res, 400, 'Primero registra consumos para tener una línea base.');
-    db.metas = db.metas.filter(x => x.periodo !== per);
-    const meta = { id: uid(), periodo: per, porcentaje: p, consumoObjetivo: Math.round(lb.prom * (1 - p / 100)) };
-    db.metas.push(meta); db.metas.sort((a, z) => a.periodo.localeCompare(z.periodo)); bit(yo, 'Meta ' + per + ': -' + p + '%'); guardar(); return send(res, 200, meta);
-  }
-  if (r === 'respaldo' && m === 'GET') {
-    if (!necesita('Administrador')) return;
-    bit(yo, 'Respaldo descargado'); guardar();
-    return send(res, 200, { ...db, usuarios: db.usuarios.map(u => ({ nombre: u.nombre, rol: u.rol, grado: u.grado, grupo: u.grupo, correo: u.correo })) });
   }
   return err(res, 404, 'Ruta no encontrada.');
 }
@@ -291,7 +231,7 @@ const servidor = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'OPTIONS') return send(res, 204, {});
   try {
-    if (url.pathname.startsWith('/api/')) return await api(req, res, url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent), url.searchParams);
+    if (url.pathname.startsWith('/api/')) return await api(req, res, url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent));
     let f = path.normalize(path.join(__dirname, url.pathname === '/' ? 'index.html' : url.pathname));
     if (!f.startsWith(__dirname) || /server\.js$|simcra\.json$|package(-lock)?\.json$|\.env|\.md$|node_modules|[\\/]backups[\\/]/.test(f) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('No encontrado'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
