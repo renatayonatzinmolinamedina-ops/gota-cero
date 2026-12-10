@@ -15,7 +15,7 @@ const TODOS = ROLES, STAFF = ['Administrador', 'Directivo', 'Mantenimiento'];
 const OPER = ['Administrador', 'Mantenimiento'], DIR = ['Administrador', 'Directivo'], VEN = ['Administrador', 'Directivo', 'Mantenimiento', 'Docente'];
 // Qué pestañas puede ver cada rol
 const TABS = {
-  inicio: VEN, registrar: OPER, fugas: TODOS, publicaciones: TODOS, graficas: VEN,
+  inicio: VEN, registrar: OPER, fugas: TODOS, graficas: VEN,
   reportes: DIR, mantenimiento: STAFF, ahorro: TODOS, alumnos: DIR, bitacora: ['Administrador'], perfil: TODOS
 };
 
@@ -28,7 +28,7 @@ let db;
 // Con MYSQL_URL (o MYSQL_HOST...) guarda en MySQL (administrable con phpMyAdmin). Sin ellas, usa simcra.json (uso local).
 const MYSQL_URL = process.env.MYSQL_URL || process.env.DATABASE_URL || '';
 const USA_MYSQL = !!(MYSQL_URL || process.env.MYSQL_HOST);
-const COLECCIONES = ['cisternas', 'consumos', 'consumosGrupo', 'fugas', 'publicaciones', 'mantenimientos', 'usuarios', 'lecturas', 'metas', 'bitacora'];
+const COLECCIONES = ['cisternas', 'consumos', 'consumosGrupo', 'fugas', 'mantenimientos', 'usuarios', 'lecturas', 'metas', 'bitacora'];
 const tabla = c => 'simcra_' + c.replace(/[A-Z]/g, m => '_' + m.toLowerCase());   // consumosGrupo → simcra_consumos_grupo
 const claveFila = x => String((x && (x.folio || x.nombre || x.id || x.fecha || x.periodo)) || '').slice(0, 190);
 const firmaDe = filas => filas.length + ':' + crypto.createHash('sha1').update(filas.join('\n')).digest('hex');
@@ -84,7 +84,7 @@ const dbInicial = () => ({
     { id: 2, nombre: 'Cisterna 2', cap: 6500, actual: 4500 },
     { id: 3, nombre: 'Cisterna 3', cap: 4500, actual: 3000 }
   ],
-  consumos: [], consumosGrupo: [], fugas: [], publicaciones: [], mantenimientos: [], usuarios: [], lecturas: [], metas: [], bitacora: []
+  consumos: [], consumosGrupo: [], fugas: [], mantenimientos: [], usuarios: [], lecturas: [], metas: [], bitacora: []
 });
 async function cargarDb() {
   if (USA_MYSQL) {
@@ -119,6 +119,7 @@ function lineaBase() {
 async function iniciar() {
   await cargarDb();
   ['lecturas', 'metas', 'bitacora', 'mantenimientos', 'consumosGrupo'].forEach(k => { if (!db[k]) db[k] = []; });
+  db.consumos.forEach(c => { if (!c.id) c.id = uid(); });
 
   // Cuentas iniciales (solo si no existen). Cambia la contraseña desde Perfil > Modificar perfil.
   [['Renata', 'Administrador', 'admin4321', 'Administrador'], ['Valeria', 'Directivo', 'directivo5432', 'Directivo']].forEach(([nombre, rol, pass, viejo]) => {
@@ -142,7 +143,7 @@ const body = req => new Promise(ok => {
   let d = ''; req.on('data', c => { d += c; if (d.length > 12e6) req.destroy(); });
   req.on('end', () => { try { ok(JSON.parse(d || '{}')); } catch (e) { ok({}); } });
 });
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 
 function crearToken(u) { u.token = crypto.randomBytes(24).toString('hex'); }
 
@@ -188,7 +189,6 @@ async function api(req, res, partes, q) {
       if (db.usuarios.some(u => u.nombre.toLowerCase() === nuevo.toLowerCase())) return err(res, 400, 'Ese nombre ya está en uso.');
       const viejo = yo.nombre; yo.nombre = nuevo;
       db.fugas.forEach(f => { if (f.autor === viejo) f.autor = nuevo; });
-      db.publicaciones.forEach(p => { if (p.autor === viejo) p.autor = nuevo; });
     }
     if (b.foto) yo.foto = b.foto;
     if (b.quitarFoto) yo.foto = null;
@@ -205,7 +205,7 @@ async function api(req, res, partes, q) {
   // ---- Datos (según rol) ----
   if (r === 'db' && m === 'GET') {
     if (!necesita()) return;
-    const out = { fugas: db.fugas, publicaciones: db.publicaciones, usuarios: db.usuarios.map(u => ({ nombre: u.nombre, foto: u.foto, rol: u.rol })) };
+    const out = { fugas: db.fugas, usuarios: db.usuarios.map(u => ({ nombre: u.nombre, foto: u.foto, rol: u.rol })) };
     const ve = t => TABS[t].includes(yo.rol);
     if (ve('inicio') || ve('reportes')) { out.cisternas = db.cisternas; out.consumos = db.consumos; out.metas = db.metas; out.base = lineaBase(); }
     if (ve('graficas') || ve('registrar') || ve('reportes')) out.consumosGrupo = db.consumosGrupo;
@@ -219,13 +219,26 @@ async function api(req, res, partes, q) {
   if (r === 'cisternas' && m === 'PATCH') {
     if (!necesita(...OPER)) return;
     const c = db.cisternas.find(x => x.id == id); if (!c) return err(res, 404, 'No encontrada.');
-    const n = Number(b.actual); if (!(n >= 0 && n <= c.cap)) return err(res, 400, 'Nivel fuera de rango.');
+    const n = Number(b.actual); if (!(n >= 0)) return err(res, 400, 'Nivel inválido.');
+    if (n > c.cap || (c.actual >= c.cap && n >= c.cap)) return err(res, 409, c.nombre + ' está llena (' + c.cap.toLocaleString('es-MX') + ' L). No se registró.');
     c.actual = n; db.lecturas.push({ id: uid(), cisterna: c.id, nombre: c.nombre, fecha: hoy(), nivel: n, usuario: yo.nombre }); bit(yo, 'Nivel de ' + c.nombre + ': ' + n + ' L'); guardar(); return send(res, 200, c);
   }
   if (r === 'consumos' && m === 'POST') {
     if (!necesita(...OPER)) return;
     const l = Number(b.litros); if (!(l >= 0)) return err(res, 400, 'Litros inválidos.');
-    const c = { fecha: b.fecha || hoy(), litros: l, cisterna: Number(b.cisterna) || null, obs: String(b.obs || '').slice(0, 200), usuario: yo.nombre }; db.consumos.push(c); bit(yo, 'Consumo ' + c.fecha + ': ' + l + ' L'); db.consumos.sort((a, z) => a.fecha.localeCompare(z.fecha)); guardar(); return send(res, 200, c);
+    const c = { id: uid(), fecha: b.fecha || hoy(), litros: l, cisterna: Number(b.cisterna) || null, obs: String(b.obs || '').slice(0, 200), usuario: yo.nombre }; db.consumos.push(c); bit(yo, 'Consumo ' + c.fecha + ': ' + l + ' L'); db.consumos.sort((a, z) => a.fecha.localeCompare(z.fecha)); guardar(); return send(res, 200, c);
+  }
+  if (r === 'consumos' && m === 'DELETE') {
+    if (!necesita(...OPER)) return;
+    const n = db.consumos.length; db.consumos = db.consumos.filter(x => x.id !== id);
+    if (db.consumos.length === n) return err(res, 404, 'No encontrado.');
+    bit(yo, 'Consumo eliminado'); guardar(); return send(res, 200, { ok: true });
+  }
+  if (r === 'consumos-grupo' && m === 'DELETE') {
+    if (!necesita(...OPER)) return;
+    const n = db.consumosGrupo.length; db.consumosGrupo = db.consumosGrupo.filter(c => !(c.grado === Number(b.grado) && c.grupo === b.grupo && c.fecha === b.fecha));
+    if (db.consumosGrupo.length === n) return err(res, 404, 'No encontrado.');
+    guardar(); return send(res, 200, { ok: true });
   }
   if (r === 'consumos-grupo' && m === 'POST') {
     if (!necesita(...OPER)) return;
@@ -256,22 +269,6 @@ async function api(req, res, partes, q) {
     guardar(); return send(res, 200, f);
   }
 
-  // ---- Publicaciones: todos publican (descripción + foto); personal marca la palomita ----
-  if (r === 'publicaciones' && m === 'POST' && !id) {
-    if (!necesita()) return;
-    const texto = String(b.texto || '').trim(); if (!texto) return err(res, 400, 'Escribe una descripción.');
-    const p = { id: uid(), autor: yo.nombre, texto: texto.slice(0, 600), img: b.img || null, fecha: hoy(), resuelto: false, resueltoPor: null };
-    db.publicaciones.unshift(p); guardar(); return send(res, 200, p);
-  }
-  if (r === 'publicaciones' && sub === 'resuelto' && m === 'POST') {
-    if (!necesita(...STAFF)) return;
-    const p = db.publicaciones.find(x => x.id === id); if (!p) return err(res, 404, 'No encontrada.');
-    p.resuelto = !!b.resuelto; p.resueltoPor = p.resuelto ? yo.nombre : null; guardar(); return send(res, 200, p);
-  }
-  if (r === 'publicaciones' && m === 'DELETE') {
-    if (!necesita('Administrador')) return;
-    db.publicaciones = db.publicaciones.filter(x => x.id !== id); guardar(); return send(res, 200, { ok: true });
-  }
   // ---- Metas de reducción (sobre la línea base) y respaldo ----
   if (r === 'metas' && m === 'POST') {
     if (!necesita('Administrador')) return;

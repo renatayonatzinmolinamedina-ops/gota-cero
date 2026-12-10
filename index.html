@@ -8,15 +8,14 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div id="burbujas"></div><div id="toast"></div>
   <!-- Entrada estilo Instagram (blanco con rojo) -->
   <div class="ig" id="ig" style="display:none">
     <div class="ig-izq">
-      <img class="dg" src="img/dgeti.png" alt="DGETI">
       <h2>Cuida el agua de tu escuela, <em>CBTis 166</em>.</h2>
       <div class="ig-arte">
-        <div class="foto f1" style="background:#fff;display:grid;place-items:center"><img src="img/dgeti.png" alt="" style="width:80%"></div>
-        <img class="foto f2" src="img/cbtis166.jpg" alt="CBTis 166" style="object-position:28% 50%">
-        <div class="foto f3" style="background:linear-gradient(160deg,#fb7185,#9f1239);display:grid;place-items:center;color:#fff;font-weight:900;font-size:1.6rem;text-align:center;padding:12px">CBTis<br>166<br>💧</div>
+        <div class="fotos"><img class="f1" src="img/cbtt.jpeg" alt="CBTis 166"><img class="f2" src="img/logo.jpeg" alt="DGETI"></div>
+        <ul class="frases"><li>Reporta cada fuga</li><li>Cierra bien la llave</li><li>Cierra el agua al enjabonarte</li><li>Riega temprano o al atardecer</li><li>Usa cubeta, no manguera</li><li>Llena tu botella</li><li>Avisa si un sanitario no deja de correr</li></ul>
       </div>
     </div>
     <div class="ig-der" id="igForm"></div>
@@ -29,7 +28,7 @@
         <p>Monitoreo y reducción del consumo escolar · CBTis 166</p>
       </div>
     </div>
-    <div class="der"><div id="badge" class="pill"></div><img class="logo-esq" src="img/logo-cbtis.png" alt="CBTis cuida el agua"></div>
+    <div class="der"><div id="badge" class="pill"></div><img class="logo-esq" src="img/logo.jpeg" alt="CBTis cuida el agua"></div>
   </header>
   <div class="layout">
     <nav id="menu"></nav>
@@ -59,9 +58,9 @@
       if (!r.ok) { const er = new Error((j && j.error) || 'Error del servidor (' + r.status + ').'); er.status = r.status; throw er; }
       return j;
     };
-    async function run(f) { try { await f(); } catch (e) { alert(e.message); if (e.status === 401 && user) salir(true); } }
+    async function run(f) { try { await f(); } catch (e) { aviso(e.message, e.status === 409 ? 'warn' : 'bad'); if (e.status === 401 && user) salir(true); } }
 
-    let db = { cisternas: [], consumos: [], consumosGrupo: [], fugas: [], publicaciones: [], mantenimientos: [], usuarios: [] };
+    let db = { cisternas: [], consumos: [], consumosGrupo: [], fugas: [], mantenimientos: [], usuarios: [] };
     let user = null, tab = 'inicio', charts = [], img = null, alumnos = [];
     const FOTOS = {};
     let sem = lunes(new Date()), gSel = { grado: 1, grupo: 'A' }, modoLogin = 'login';
@@ -71,15 +70,14 @@
     const TODOS = ['Alumno', 'Docente', 'Directivo', 'Administrador', 'Mantenimiento'];
     const VEN = ['Administrador', 'Directivo', 'Mantenimiento', 'Docente'], OPER = ['Administrador', 'Mantenimiento'], DIR = ['Administrador', 'Directivo'];
     const TABS = [
-      ['inicio', 'Inicio', VEN], ['registrar', 'Registrar', OPER], ['fugas', 'Fugas', TODOS], ['publicaciones', 'Publicar', TODOS],
+      ['inicio', 'Inicio', VEN], ['registrar', 'Registrar', OPER], ['fugas', 'Fugas', TODOS],
       ['graficas', 'Gráficas', VEN], ['reportes', 'Reportes', DIR], ['mantenimiento', 'Mantto.', ['Administrador', 'Directivo', 'Mantenimiento']],
       ['ahorro', 'Ahorro', TODOS], ['alumnos', 'Alumnos', DIR], ['bitacora', 'Bitácora', ['Administrador']], ['perfil', 'Perfil', TODOS]
     ];
     const puede = r => !r || (user && r.includes(user.rol));
-    const STAFF = ['Administrador', 'Directivo', 'Mantenimiento'];
     const ICON = {
       inicio: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', registrar: 'M12 2C12 2 5 10 5 15a7 7 0 0 0 14 0C19 10 12 2 12 2z',
-      fugas: 'M12 3l10 18H2z', publicaciones: 'M3 5h18v11H8l-5 4zM7 9h10v2H7z',
+      fugas: 'M12 3l10 18H2z',
       graficas: 'M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z', mantenimiento: 'M22 19l-9-9a5 5 0 0 0-6-6l3 3-2 2-3-3a5 5 0 0 0 6 6l9 9a2 2 0 0 0 3-3z',
       alumnos: 'M12 3L1 9l11 6 9-4.9V17h2V9zM5 13.2v4L12 21l7-3.8v-4L12 17z',
       perfil: 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM3 22c0-5 4-8 9-8s9 3 9 8z', salir: 'M9 3H4v18h5v-2H6V5h3zM16 7l5 5-5 5v-4H9v-2h7z', reportes: 'M5 3h14v18H5zM8 8h8v2H8zM8 12h8v2H8zM8 16h5v2H8z', ahorro: 'M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z', bitacora: 'M6 2h12v20H6zM9 6h6v2H9zM9 10h6v2H9zM9 14h4v2H9z'
@@ -92,7 +90,7 @@
       if (!user) { ig.style.display = 'grid'; $('#head').style.display = 'none'; $('#menu').innerHTML = ''; $('#view').innerHTML = ''; document.body.style.overflow = 'hidden'; return; }
       ig.style.display = 'none'; $('#head').style.display = 'flex'; document.body.style.overflow = '';
       $('#badge').innerHTML = `${avatar(user)}${esc(user.nombre)} · ${user.rol}${user.grado ? ' · ' + user.grado + '°' + user.grupo : ''}<button class="salir" onclick="salir()">Salir</button>`;
-      $('#menu').innerHTML = `<a class="logo"><img src="img/dgeti.png" alt="DGETI"></a><div class="items">` +
+      $('#menu').innerHTML = `<a class="logo"><img src="img/logo.jpeg" alt="DGETI"></a><div class="items">` +
         TABS.filter(([, , r]) => puede(r)).map(([id, txt]) => circ(id, txt, tab === id ? 'active' : '', `run(()=>ir('${id}'))`)).join('') +
         `</div>` + circ('salir', 'Salir', 'exit', 'salir()');
     }
@@ -155,14 +153,14 @@
         <h3>Iniciar sesión en SIMCRA</h3>
         <div class="campo"><input id="lNom" placeholder=" " autocomplete="username" onkeydown="if(event.key==='Enter')run(entrar)"><span>Nombre de usuario</span></div>
         <div class="roles" id="lRolBox"><p>Entrar como:</p>
-          <button type="button" class="rolbtn on" data-r="Alumno" onclick="pickRol(this)"><b>Alumno</b><small>Fugas, publicar y perfil</small></button>
+          <button type="button" class="rolbtn on" data-r="Alumno" onclick="pickRol(this)"><b>Alumno</b><small>Reportar fugas y perfil</small></button>
           <button type="button" class="rolbtn" data-r="Administrador" onclick="pickRol(this)"><b>Administrador</b><small>Todo el sistema</small></button>
           <button type="button" class="rolbtn" data-r="Directivo" onclick="pickRol(this)"><b>Directivo</b><small>Gráficas y seguimiento</small></button><button type="button" class="rolbtn" data-r="Mantenimiento" onclick="pickRol(this)"><b>Mantenimiento</b><small>Niveles, consumo y fugas</small></button><button type="button" class="rolbtn" data-r="Docente" onclick="pickRol(this)"><b>Docente</b><small>Consulta y reportes</small></button></div>
         <div class="campo"><input id="lPass" type="password" placeholder=" " autocomplete="current-password" onkeydown="if(event.key==='Enter')run(entrar)"><span>Contraseña</span></div>
         <button class="btn-ig" onclick="run(entrar)">Iniciar sesión</button>
         <div class="sep">────────  o  ────────</div>
         <button class="btn-out" onclick="modoLogin='registro';loginForm()">Crear cuenta nueva</button>
-        <div class="pie"><img src="img/dgeti.png" alt=""> DGETI · CBTis 166</div>`;
+        <div class="pie"><img src="img/logo.jpeg" alt=""> DGETI · CBTis 166</div>`;
       delete FOTOS.pcReg;
     }
     function pickRol(b) { document.querySelectorAll('#lRolBox .rolbtn').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
@@ -179,7 +177,7 @@
     async function entrar() { await iniciar(await api('POST', 'login', { nombre: $('#lNom').value, rol: $('#lRolBox .on').dataset.r, pass: $('#lPass').value })); }
     async function registrar2() {
       const mail = $('#rMail').value.trim();
-      if (mail && !/^\S+@\S+\.\S+$/.test(mail)) return alert('Revisa tu correo electrónico.');
+      if (mail && !/^\S+@\S+\.\S+$/.test(mail)) return aviso('Revisa tu correo electrónico.');
       await iniciar(await api('POST', 'registro', { nombre: $('#rNom').value, rol: $('#rRol').value, grado: $('#rGra').value, grupo: $('#rGru').value, clave: $('#rClave').value, correo: mail, pass: $('#rPass').value, foto: FOTOS.pcReg }));
     }
 
@@ -187,7 +185,7 @@
       charts.forEach(c => c.destroy()); charts = []; img = null;
       const t = TABS.find(x => x[0] === tab);
       if (!t || !puede(t[2])) tab = TABS.find(x => puede(x[2]))[0];
-      ({ inicio, registrar, fugas, publicaciones, graficas, mantenimiento, reportes, ahorro, bitacora: bitacoraVista, alumnos: alumnosVista, perfil })[tab]();
+      ({ inicio, registrar, fugas, graficas, mantenimiento, reportes, ahorro, bitacora: bitacoraVista, alumnos: alumnosVista, perfil })[tab]();
     }
 
     // ---- Inicio ----
@@ -201,18 +199,16 @@
       const an = anomalo();
       $('#view').innerHTML = `
         <div class="grid">
-          <div class="kpi" style="--c:#fb7185"><small>AGUA TOTAL</small><b>${pct}%</b><small>${niv.toLocaleString()} / ${cap.toLocaleString()} L</small></div>
-          <div class="kpi" style="--c:#e11d48"><small>ÚLTIMO CONSUMO</small><b>${ult.toLocaleString()} L</b><small>Promedio: ${prom.toLocaleString()} L/día</small></div>
-          <div class="kpi" style="--c:#9f1239"><small>POR ALUMNO</small><b>${(prom / ALUMNOS).toFixed(1)} L</b><small>Entre 1,200 alumnos</small></div>${metaKpi()}
+          <div class="kpi" style="--c:#22d3ee"><small>AGUA TOTAL</small><b>${pct}%</b><small>${niv.toLocaleString()} / ${cap.toLocaleString()} L</small></div>
+          <div class="kpi" style="--c:#2dd4bf"><small>ÚLTIMO CONSUMO</small><b>${ult.toLocaleString()} L</b><small>Promedio: ${prom.toLocaleString()} L/día</small></div>
+          <div class="kpi" style="--c:#60a5fa"><small>POR ALUMNO</small><b>${(prom / ALUMNOS).toFixed(1)} L</b><small>Entre 1,200 alumnos</small></div>${metaKpi()}
           <div class="kpi" style="--c:${pend ? '#f59e0b' : '#10b981'}"><small>FUGAS PENDIENTES</small><b>${pend}</b><small>${pend ? 'Por atender' : 'Sin pendientes'}</small></div>
         </div>
         <div class="card">
           <h2>Cisternas</h2>
           <p class="sub">Capacidad total de ${cap.toLocaleString()} litros en ${db.cisternas.length} cisternas.</p>
           <div class="grid">
-            ${db.cisternas.map(c => { const p = Math.round((c.actual / c.cap) * 100);
-              return `<div class="tank-box"><div class="tank"><i class="${p < 30 ? 'low' : ''}" style="height:${p}%"></i><em>${p}%</em></div>
-                <b>${esc(c.nombre)}</b><br><small style="color:#7a4a52">${c.actual.toLocaleString()} / ${c.cap.toLocaleString()} L</small></div>`; }).join('')}
+            ${db.cisternas.map(tank).join('')}
           </div>
           ${bajas.map(c => `<div class="aviso bad">Nivel bajo en ${esc(c.nombre)} (${Math.round((c.actual / c.cap) * 100)}%).</div>`).join('')}
           ${pend ? `<div class="aviso warn">Hay ${pend} fuga(s) sin atender.</div>` : ''}
@@ -266,18 +262,19 @@
     }
     async function saveNiv() {
       const c = db.cisternas.find(x => x.id == $('#cSel').value), n = Number($('#cNiv').value);
-      if ($('#cNiv').value === '' || n < 0 || n > c.cap) return alert(`Escribe un número entre 0 y ${c.cap.toLocaleString()}.`);
-      await api('PATCH', 'cisternas/' + c.id, { actual: n }); alert('Nivel guardado.'); await ir('inicio');
+      if ($('#cNiv').value === '' || n < 0) return aviso('Escribe un nivel válido.', 'warn');
+      const m = lleno(c, n); if (m) return aviso(m, 'warn');
+      await api('PATCH', 'cisternas/' + c.id, { actual: n }); aviso('Nivel guardado.'); await ir('inicio');
     }
     async function saveCons() {
       const i = Number($('#dIni').value), f = Number($('#dFin').value);
-      if ($('#dIni').value === '' || $('#dFin').value === '') return alert('Escribe las dos lecturas.');
-      await api('POST', 'consumos', { fecha: $('#dFec').value || hoy(), litros: Math.abs(f - i), cisterna: $('#dCis').value, obs: $('#dObs').value.trim() }); alert('Consumo guardado.'); await ir('registrar');
+      if ($('#dIni').value === '' || $('#dFin').value === '') return aviso('Escribe las dos lecturas.');
+      await api('POST', 'consumos', { fecha: $('#dFec').value || hoy(), litros: Math.abs(f - i), cisterna: $('#dCis').value, obs: $('#dObs').value.trim() }); aviso('Consumo guardado.'); await ir('registrar');
     }
     async function saveGrupo() {
-      if ($('#gLit').value === '') return alert('Escribe los litros.');
+      if ($('#gLit').value === '') return aviso('Escribe los litros.');
       await api('POST', 'consumos-grupo', { grado: $('#gGra').value, grupo: $('#gGru').value, fecha: $('#gFec').value, litros: Number($('#gLit').value) });
-      alert('Consumo del grupo guardado.'); await ir('registrar');
+      aviso('Consumo del grupo guardado.'); await ir('registrar');
     }
 
     // ---- Fugas ----
@@ -307,101 +304,95 @@
     const autor = n => db.usuarios.find(u => u.nombre === n) || { nombre: n || 'Escuela' };
     async function addFuga() {
       const lugar = $('#fLug').value.trim(), detalle = $('#fDet').value.trim();
-      if (!lugar || !detalle) return alert('Completa lugar y detalle.');
+      if (!lugar || !detalle) return aviso('Completa lugar y detalle.');
       await api('POST', 'fugas', { lugar, detalle, tipo: $('#fTip').value, urgencia: $('#fUrg').value, img }); await ir('fugas');
     }
     async function estado(id, e) { await api('PATCH', 'fugas/' + id, { estado: e }); await ir('fugas'); }
 
-    // ---- Publicaciones (descripción + foto; el personal marca la palomita) ----
-    function publicaciones() {
-      const staff = STAFF.includes(user.rol);
-      $('#view').innerHTML = `
-        <div class="card">
-          <h3>Nueva publicación</h3>
-          <div class="paso">Cuéntanos qué notaste o qué falta por hacer. Todos podrán verlo.</div>
-          <label>Descripción</label>
-          <textarea id="aTxt" rows="4" maxlength="600" placeholder="Ej. Falta jabón en los sanitarios del edificio B"></textarea>
-          ${imgInput}
-          <button class="btn" onclick="run(addPub)">Publicar</button>
-        </div>
-        <div class="feed">
-          ${db.publicaciones.map(p => `<div class="card">
-            <div class="quien">${avatar(autor(p.autor))}<b>${esc(p.autor)}</b><small>${p.fecha}</small></div>
-            <p class="texto">${esc(p.texto)}</p>
-            ${p.img ? `<div class="polaroid p${p.id.charCodeAt(p.id.length - 1) % 3}"><img src="${esc(p.img)}" alt="Foto de la publicación"></div>` : ''}
-            <div class="fila">
-              ${p.resuelto ? `<span class="hecho-tag">✔ Resuelto${p.resueltoPor ? ' por ' + esc(p.resueltoPor) : ''}</span>` : '<span class="tag">Pendiente</span>'}
-              ${staff ? `<button class="pal ${p.resuelto ? 'on' : ''}" onclick="run(()=>resolver('${p.id}',${!p.resuelto}))">✔ ${p.resuelto ? 'Quitar palomita' : 'Marcar resuelto'}</button>` : ''}
-              ${user.rol === 'Administrador' ? `<button class="btn btn-sec" onclick="run(()=>borrar('${p.id}'))">Eliminar</button>` : ''}
-            </div>
-          </div>`).join('') || '<p class="sub">Aún no hay publicaciones.</p>'}
-        </div>`;
-    }
-    async function addPub() {
-      const texto = $('#aTxt').value.trim(); if (!texto) return alert('Escribe una descripción.');
-      await api('POST', 'publicaciones', { texto, img }); await ir('publicaciones');
-    }
-    async function resolver(id, v) { await api('POST', `publicaciones/${id}/resuelto`, { resuelto: v }); await ir('publicaciones'); }
-    async function borrar(id) { if (confirm('¿Eliminar esta publicación?')) { await api('DELETE', 'publicaciones/' + id); await ir('publicaciones'); } }
-
-    // ---- Gráficas por grado y grupo ----
-    function lunes(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+    // ---- Gráficas: cada captura (Enter) o borrado se ve al instante ----
     const dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
     const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     const fmt = d => d.getDate() + ' ' + MESES[d.getMonth()];
-    function moverSemana(n) { sem = new Date(sem.getFullYear(), sem.getMonth(), sem.getDate() + 7 * n); graficas(); }
-    function elegirGrupo(g, r) { gSel = { grado: g, grupo: r }; graficas(); }
+    const COL = ['#22d3ee', '#2dd4bf', '#60a5fa', '#a78bfa', '#fbbf24', '#34d399'];
+    const GRP = GRADOS.flatMap(g => GRUPOS.map(r => ({ g, r, k: g + '°' + r })));
+    function lunes(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+    const tank = c => { const p = Math.round((c.actual / c.cap) * 100); return `<div class="tank-box"><div class="tank"><i class="${p < 30 ? 'low' : ''}" style="height:${Math.min(p, 100)}%"></i><em>${p}%</em></div><b>${esc(c.nombre)}</b><br><small>${c.actual.toLocaleString()} / ${c.cap.toLocaleString()} L${p >= 100 ? ' · llena' : ''}</small></div>`; };
+    const lleno = (c, n) => (n > c.cap || (c.actual >= c.cap && n >= c.cap)) ? `${c.nombre} está llena (${c.cap.toLocaleString()} L). No se registró.` : null;
+    const moverSemana = n => { sem = new Date(sem.getFullYear(), sem.getMonth(), sem.getDate() + 7 * n); refrescar(); };
+    const elegirGrupo = (g, r) => { gSel = { grado: g, grupo: r }; refrescar(); };
+    const mutar = async f => { await f(); await cargar(); refrescar(); };
+    const enter = f => `onkeydown="if(event.key==='Enter')run(${f})"`;
 
     function graficas() {
       charts.forEach(c => c.destroy()); charts = [];
-      const fechas = Array.from({ length: 7 }, (_, i) => iso(new Date(sem.getFullYear(), sem.getMonth(), sem.getDate() + i)));
-      const fin = new Date(sem.getFullYear(), sem.getMonth(), sem.getDate() + 6);
-      const todos = GRADOS.flatMap(g => GRUPOS.map(r => ({ g, r, k: g + '°' + r })));
-      const total = x => db.consumosGrupo.filter(c => c.grado === x.g && c.grupo === x.r && fechas.includes(c.fecha)).reduce((s, c) => s + c.litros, 0);
-      const tot = todos.map(total);
-      const sel = todos.findIndex(x => x.g === gSel.grado && x.r === gSel.grupo);
-      const diario = fechas.map(f => { const c = db.consumosGrupo.find(c => c.grado === gSel.grado && c.grupo === gSel.grupo && c.fecha === f); return c ? c.litros : 0; });
+      const edita = OPER.includes(user.rol), h = hoy(), lado = t => edita ? `<aside class="lado">${t}</aside>` : '';
       $('#view').innerHTML = `
         <div class="card">
           <h3>Consumo de la semana por grado y grupo</h3>
-          <div class="semana">
-            <button class="btn btn-sec" onclick="moverSemana(-1)">◀ Semana anterior</button>
-            <b>${fmt(sem)} – ${fmt(fin)} ${fin.getFullYear()}</b>
-            <button class="btn btn-sec" onclick="moverSemana(1)">Semana siguiente ▶</button>
-            <button class="btn" onclick="sem=lunes(new Date());graficas()">Esta semana</button>
-          </div>
-          <p class="sub" style="margin-top:14px">Elige un grupo (o toca su barra): aparece en rojo y los demás quedan en gris. Del 1° al 6°, grupos A y B.</p>
-          <div class="chips">${todos.map(x => `<button class="chip ${x.g === gSel.grado && x.r === gSel.grupo ? 'on' : ''}" onclick="elegirGrupo(${x.g},'${x.r}')">${x.k}<small>${tot[todos.indexOf(x)].toLocaleString()} L</small></button>`).join('')}</div>
-          <canvas id="cGrp" style="margin-top:14px"></canvas>
+          <div class="semana"><button class="btn btn-sec" onclick="moverSemana(-1)">◀</button><b id="semTxt"></b><button class="btn btn-sec" onclick="moverSemana(1)">▶</button><button class="btn" onclick="sem=lunes(new Date());refrescar()">Esta semana</button></div>
+          <div class="chips" id="chips"></div>
+          <div class="duo"><canvas id="cGrp"></canvas>${lado(`<h4>Agregar al grupo <span id="gNom"></span></h4>
+            <label>Fecha</label><input id="gFe" type="date" value="${h}"><label>Litros (Enter)</label><input id="gLi" type="number" min="0" ${enter('addGrp')}><div id="lGrp" class="lista"></div>`)}</div>
         </div>
-        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
-          <div class="card"><h3>Grupo ${todos[sel].k}: uso por día</h3>
-            <div class="big">${tot[sel].toLocaleString()} L <span class="opc">esta semana</span></div><canvas id="cDia"></canvas></div>
-          <div class="card"><h3>Consumo diario de la escuela</h3><p class="sub">Una línea que baja indica ahorro.</p><canvas id="cCons"></canvas></div>
-        </div>
-        <div class="card"><h3>Nivel de cisternas</h3><p class="sub">Litros disponibles ahora en cada cisterna.</p><canvas id="cCis"></canvas></div>`;
-      const eje = { ticks: { color: '#7a4a52', font: { size: 14 } }, grid: { color: '#ffe4e6' } };
-      const opt = { responsive: true, plugins: { legend: { labels: { color: '#3b0a12', font: { size: 14 } } } }, scales: { x: eje, y: Object.assign({ beginAtZero: true }, eje) } };
-      charts.push(new Chart($('#cGrp'), {
-        type: 'bar',
-        data: { labels: todos.map(x => x.k), datasets: [{ label: 'Litros en la semana', data: tot, backgroundColor: todos.map((_, i) => i === sel ? '#c8102e' : '#d6c9cb'), borderRadius: 8 }] },
-        options: Object.assign({}, opt, { plugins: { legend: { display: false } }, onClick: (e, els) => { if (els.length) { const x = todos[els[0].index]; elegirGrupo(x.g, x.r); } } })
-      }));
-      charts.push(new Chart($('#cDia'), {
-        type: 'bar',
-        data: { labels: fechas.map((f, i) => dias[i] + ' ' + f.slice(8)), datasets: [{ label: 'Litros usados', data: diario, backgroundColor: '#e11d48', borderRadius: 8 }] },
-        options: Object.assign({}, opt, { plugins: { legend: { display: false } } })
-      }));
-      charts.push(new Chart($('#cCons'), {
-        type: 'line',
-        data: { labels: Object.keys(porDia()).sort().map(f => f.slice(5)), datasets: [{ label: 'Litros usados', data: Object.keys(porDia()).sort().map(f => porDia()[f]), borderColor: '#c8102e', backgroundColor: 'rgba(225,29,72,0.2)', tension: 0.3, fill: true }] },
-        options: opt
-      }));
-      charts.push(new Chart($('#cCis'), {
-        type: 'bar',
-        data: { labels: db.cisternas.map(c => c.nombre), datasets: [{ label: 'Litros actuales', data: db.cisternas.map(c => c.actual), backgroundColor: ['#fb7185', '#e11d48', '#9f1239'], borderRadius: 8 }] },
-        options: opt
-      }));
+        <div class="card"><h3 id="tDia"></h3><div class="big" id="bDia"></div><canvas id="cDia"></canvas></div>
+        <div class="card"><h3>Consumo diario de la escuela</h3><p class="sub">Una línea que baja indica ahorro.</p>
+          <div class="duo"><canvas id="cCons"></canvas>${lado(`<h4>Agregar consumo</h4>
+            <label>Fecha</label><input id="sFe" type="date" value="${h}"><label>Litros del día (Enter)</label><input id="sLi" type="number" min="0" ${enter('addCons')}><div id="lCons" class="lista"></div>`)}</div></div>
+        <div class="card"><h3>Nivel de cisternas</h3><p class="sub">Las cisternas de la derecha cambian junto con la gráfica.</p>
+          <div class="duo"><canvas id="cCis"></canvas><div><div class="tanques" id="tanques"></div>${lado(`<h4>Actualizar nivel</h4>
+            <label>Cisterna</label><select id="kCis">${db.cisternas.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>
+            <label>Litros actuales (Enter)</label><input id="kNiv" type="number" min="0" ${enter('addNivel')}>`)}</div></div></div>`;
+      const eje = { ticks: { color: '#8db2bd', font: { size: 13 } }, grid: { color: 'rgba(255,255,255,.07)' } };
+      const base = { responsive: true, plugins: { legend: { display: false } }, scales: { x: eje, y: { beginAtZero: true, ...eje } } };
+      const mk = (id, type, ds, extra) => new Chart($(id), { type, data: { labels: [], datasets: [ds] }, options: { ...base, ...extra } });
+      charts.push(
+        mk('#cGrp', 'bar', { borderRadius: 6 }, { onClick: (e, els) => { if (els.length) elegirGrupo(GRP[els[0].index].g, GRP[els[0].index].r); } }),
+        mk('#cDia', 'bar', { borderRadius: 6, backgroundColor: '#22d3ee' }),
+        mk('#cCons', 'line', { borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,.18)', tension: .3, fill: true }),
+        mk('#cCis', 'bar', { borderRadius: 6 }));
+      refrescar();
+    }
+    function refrescar() {
+      if (tab !== 'graficas' || !charts.length) return;
+      const fe = Array.from({ length: 7 }, (_, i) => iso(new Date(sem.getFullYear(), sem.getMonth(), sem.getDate() + i))), fin = new Date(sem.getFullYear(), sem.getMonth(), sem.getDate() + 6);
+      const tot = GRP.map(x => db.consumosGrupo.filter(c => c.grado === x.g && c.grupo === x.r && fe.includes(c.fecha)).reduce((s, c) => s + c.litros, 0));
+      const si = GRP.findIndex(x => x.g === gSel.grado && x.r === gSel.grupo);
+      const mios = db.consumosGrupo.filter(c => c.grado === gSel.grado && c.grupo === gSel.grupo && fe.includes(c.fecha)).sort((a, b) => a.fecha.localeCompare(b.fecha));
+      const [gA, gD, gL, gC] = charts, pd = porDia(), fd = Object.keys(pd).sort();
+      const set = (ch, labels, data, colors) => { ch.data.labels = labels; ch.data.datasets[0].data = data; if (colors) ch.data.datasets[0].backgroundColor = colors; ch.update(); };
+      set(gA, GRP.map(x => x.k), tot, GRP.map((_, i) => i === si ? '#22d3ee' : '#2c5566'));
+      set(gD, fe.map((f, i) => dias[i] + ' ' + f.slice(8)), fe.map(f => (mios.find(m => m.fecha === f) || {}).litros || 0));
+      set(gL, fd.map(f => f.slice(5)), fd.map(f => pd[f]));
+      set(gC, db.cisternas.map(x => x.nombre), db.cisternas.map(x => x.actual), db.cisternas.map((_, i) => COL[i % COL.length]));
+      const put = (id, html) => { const e = $(id); if (e) e.innerHTML = html; };
+      const item = (txt, fn) => `<div class="item"><span>${txt}</span><button title="Quitar" onclick="run(()=>${fn})">✕</button></div>`;
+      put('#semTxt', fmt(sem) + ' – ' + fmt(fin) + ' ' + fin.getFullYear());
+      put('#chips', GRP.map((x, i) => `<button class="chip ${i === si ? 'on' : ''}" onclick="elegirGrupo(${x.g},'${x.r}')">${x.k}<small>${tot[i].toLocaleString()} L</small></button>`).join(''));
+      put('#tDia', 'Grupo ' + GRP[si].k + ': uso por día');
+      put('#bDia', tot[si].toLocaleString() + ' L <span class="opc">esta semana</span>');
+      put('#tanques', db.cisternas.map(tank).join(''));
+      put('#gNom', GRP[si].k);
+      put('#lGrp', mios.map(m => item(`${m.fecha.slice(5)} · <b>${m.litros.toLocaleString()} L</b>`, `delGrp('${m.fecha}')`)).join('') || '<small>Sin datos esta semana.</small>');
+      put('#lCons', db.consumos.slice(-5).reverse().map(x => item(`${x.fecha.slice(5)} · <b>${x.litros.toLocaleString()} L</b>`, `delCons('${x.id}')`)).join('') || '<small>Sin consumos.</small>');
+    }
+    async function addGrp() {
+      const li = $('#gLi'); if (li.value === '') return aviso('Escribe los litros.', 'warn');
+      await mutar(() => api('POST', 'consumos-grupo', { grado: gSel.grado, grupo: gSel.grupo, fecha: $('#gFe').value || hoy(), litros: Number(li.value) }));
+      li.value = ''; li.focus();
+    }
+    const delGrp = f => mutar(() => api('DELETE', 'consumos-grupo', { grado: gSel.grado, grupo: gSel.grupo, fecha: f }));
+    async function addCons() {
+      const li = $('#sLi'); if (li.value === '') return aviso('Escribe los litros.', 'warn');
+      await mutar(() => api('POST', 'consumos', { fecha: $('#sFe').value || hoy(), litros: Number(li.value), obs: 'Captura en gráficas' }));
+      li.value = ''; li.focus();
+    }
+    const delCons = id => mutar(() => api('DELETE', 'consumos/' + id));
+    async function addNivel() {
+      const c = db.cisternas.find(x => x.id == $('#kCis').value), v = $('#kNiv'), n = Number(v.value);
+      if (v.value === '' || n < 0) return aviso('Escribe un nivel válido.', 'warn');
+      const m = lleno(c, n); if (m) return aviso(m, 'warn');
+      await mutar(() => api('PATCH', 'cisternas/' + c.id, { actual: n }));
+      v.value = ''; v.focus();
     }
 
     // ---- Indicadores, reportes, metas, ahorro y bitácora ----
@@ -436,7 +427,7 @@
       const con = lista.filter(m => resumen(m).dias || db.fugas.some(f => f.fecha.startsWith(m))).sort(), antes = con[0] && resumen(con[0]), desp = resumen(hoy().slice(0, 7));
       const zonas = {}; db.fugas.forEach(f => { const k = f.lugar.trim().toLowerCase(); zonas[k] = (zonas[k] || 0) + 1; });
       const top = Object.entries(zonas).sort((x, y) => y[1] - x[1]).slice(0, 8), esAdm = user.rol === 'Administrador';
-      $('#vista').innerHTML = `
+      $('#view').innerHTML = `
         <div class="card"><h2>Reporte mensual y comparación</h2>
           <p class="sub">Compara dos periodos. El promedio por alumno usa ${ALUMNOS.toLocaleString()} alumnos.</p>
           <label>Mes del reporte</label><select onchange="repA=this.value;reportes()">${opts(repA)}</select>
@@ -462,11 +453,11 @@
     const TIPS = [['Reporta las fugas', 'Una llave goteando puede perder más de 30 litros al día. Repórtala en la pestaña Fugas.'], ['Cierra bien la llave', 'Verifica que no quede goteando al lavarte las manos.'], ['Cierra mientras te enjabonas', 'No dejes correr el agua mientras te enjabonas.'], ['Sanitarios', 'Avisa si un sanitario se queda corriendo o la palanca no sube.'], ['Riego', 'Riega los jardines temprano o al atardecer y con manguera cerrada entre usos.'], ['Bebederos', 'Llena tu botella en lugar de dejar correr el chorro.'], ['Trapea con cubeta', 'Usa cubeta en lugar de manguera para limpiar patios y salones.'], ['Cuéntales a otros', 'Comparte lo aprendido en tu grupo y apoya la meta del plantel.']];
     function ahorro() {
       const per = hoy().slice(0, 7), r = resumen(per), ahorro = db.base && r.prom != null ? Math.round((db.base.prom - r.prom) * r.dias) : null;
-      $('#vista').innerHTML = `${db.base ? `<div class="card"><h2>Indicador ambiental · ${mesTxt(per)}</h2>${ahorro == null ? '<p class="sub">Aún no hay consumos este mes.</p>' : ahorro > 0 ? `<div class="kpi" style="--c:#10b981"><small>AGUA AHORRADA VS LÍNEA BASE</small><b>${ahorro.toLocaleString()} L</b><small>≈ ${Math.round(ahorro / 20).toLocaleString()} garrafones de 20 L</small></div>` : '<p class="sub">Este mes aún no baja del consumo de la línea base. ¡Entre todos se puede!</p>'}</div>` : ''}
+      $('#view').innerHTML = `${db.base ? `<div class="card"><h2>Indicador ambiental · ${mesTxt(per)}</h2>${ahorro == null ? '<p class="sub">Aún no hay consumos este mes.</p>' : ahorro > 0 ? `<div class="kpi" style="--c:#10b981"><small>AGUA AHORRADA VS LÍNEA BASE</small><b>${ahorro.toLocaleString()} L</b><small>≈ ${Math.round(ahorro / 20).toLocaleString()} garrafones de 20 L</small></div>` : '<p class="sub">Este mes aún no baja del consumo de la línea base. ¡Entre todos se puede!</p>'}</div>` : ''}
         <div class="card"><h2>Recomendaciones de ahorro</h2>${TIPS.map(([t, d]) => `<div class="aviso ok"><b>${t}.</b> ${d}</div>`).join('')}</div>`;
     }
     function bitacoraVista() {
-      $('#vista').innerHTML = `<div class="card"><h2>Bitácora de modificaciones</h2><p class="sub">Últimas 100 operaciones importantes (fecha, usuario y acción).</p>
+      $('#view').innerHTML = `<div class="card"><h2>Bitácora de modificaciones</h2><p class="sub">Últimas 100 operaciones importantes (fecha, usuario y acción).</p>
         <button class="btn" onclick="run(respaldo)">Descargar respaldo (JSON)</button>
         <table><tr><th>Fecha</th><th>Usuario</th><th>Acción</th></tr>${db.bitacora.map(b => `<tr><td>${esc(b.fecha.slice(0, 16).replace('T', ' '))}</td><td>${esc(b.usuario)} <small>${esc(b.rol)}</small></td><td>${esc(b.accion)}</td></tr>`).join('') || '<tr><td colspan="3">Sin registros.</td></tr>'}</table></div>`;
     }
@@ -494,7 +485,7 @@
         </div>`;
     }
     async function addMant() {
-      const actividad = $('#mAct').value.trim(); if (!actividad) return alert('Escribe la actividad.');
+      const actividad = $('#mAct').value.trim(); if (!actividad) return aviso('Escribe la actividad.');
       await api('POST', 'mantenimientos', { fecha: $('#mFec').value || hoy(), actividad, costo: Number($('#mCos').value) || 0, idFuga: $('#mFug').value, observaciones: $('#mObs').value.trim() }); await ir('mantenimiento');
     }
     function alumnosVista() {
@@ -544,14 +535,18 @@
     function cerrarEditor() { $('#editorBox').innerHTML = ''; document.body.style.overflow = ''; }
     async function guardarPerfil() {
       const correo = $('#eMail').value.trim();
-      if (correo && !/^\S+@\S+\.\S+$/.test(correo)) return alert('Revisa tu correo electrónico.');
+      if (correo && !/^\S+@\S+\.\S+$/.test(correo)) return aviso('Revisa tu correo electrónico.');
       const b = { nombre: $('#eNom').value, pronombre: $('#ePro').value.trim(), correo, pass: $('#ePass').value };
       if (user.rol === 'Alumno') { b.grado = $('#eGra').value; b.grupo = $('#eGru').value; }
       if (FOTOS.pcEd) b.foto = FOTOS.pcEd; else if (FOTOS.pcEd === '') b.quitarFoto = true;
       user = await api('PATCH', 'perfil', b); token = user.token;
       try { localStorage.setItem('simcra_token', token); } catch (e) {}
-      cerrarEditor(); alert('Perfil actualizado.'); await ir('perfil');
+      cerrarEditor(); aviso('Perfil actualizado.'); await ir('perfil');
     }
+
+    // ---- Burbujas de fondo y avisos ----
+    (() => { const b = $('#burbujas'); for (let i = 0; i < 26; i++) { const e = document.createElement('i'), s = 14 + Math.random() * 70; e.style.cssText = `left:${Math.random() * 100}%;width:${s}px;height:${s}px;animation-duration:${14 + Math.random() * 20}s;animation-delay:-${Math.random() * 30}s;--dx:${(Math.random() - .5) * 120}px;--y:${Math.random() * 100}%`; b.append(e); } })();
+    function aviso(m, t) { const e = document.createElement('div'); e.className = 't ' + (t || ''); e.textContent = m; $('#toast').append(e); setTimeout(() => e.remove(), t ? 5000 : 2500); }
 
     // ---- Arranque ----
     (async () => {
